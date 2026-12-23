@@ -1,0 +1,952 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f2f4f7;
+  --foreground: #111827;
+  --royal-green: #009270;
+  --royal-green-dark: #007a5e;
+  --royal-gold: #f59e0b;
+  --card: #ffffff;
+  --border: #e5e8ec;
+  --muted: #6b7280;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  min-height: 100%;
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+a {
+  text-decoration: none;
+}
+
+.rcb-shell {
+  width: 100%;
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding-bottom: 76px;
+  background: var(--background);
+}
+
+.rcb-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--royal-green);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12);
+}
+
+.rcb-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(15,23,42,.06);
+}
+
+.rcb-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: 100%;
+  max-width: 480px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+  background: white;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -2px 10px rgba(15,23,42,.06);
+}
+
+@media (min-width: 600px) {
+  .rcb-shell {
+    box-shadow: 0 0 30px rgba(15,23,42,.08);
+  }
+}
+
+/* ROYAL CRICKET BEDAULI - ADMIN PREMIUM THEME */
+
+body:has(aside) main.min-h-screen.bg-green-950 {
+  background: #f1f5f9 !important;
+  color: #172b45 !important;
+}
+
+body:has(aside) main.min-h-screen.bg-green-50 {
+  background: #f1f5f9 !important;
+  color: #172b45 !important;
+}
+
+body:has(aside) main .bg-green-900 {
+  background: #ffffff !important;
+  color: #172b45 !important;
+  border: 1px solid #dce5ee !important;
+  box-shadow: 0 4px 15px rgba(20, 50, 80, 0.06);
+}
+
+body:has(aside) main .bg-green-800 {
+  background: #e8f5ef !important;
+  color: #176b50 !important;
+}
+
+body:has(aside) main .text-yellow-400,
+body:has(aside) main .text-yellow-300 {
+  color: #087b59 !important;
+}
+
+body:has(aside) main .text-white {
+  color: #172b45 !important;
+}
+
+body:has(aside) main .text-gray-300,
+body:has(aside) main .text-gray-200 {
+  color: #64748b !important;
+}
+
+body:has(aside) main input,
+body:has(aside) main select,
+body:has(aside) main textarea {
+  background: #ffffff !important;
+  color: #172b45 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 9px;
+}
+
+body:has(aside) main button.bg-yellow-400 {
+  background: #f5b82e !important;
+  color: #173b30 !important;
+}
+
+body:has(aside) main table {
+  background: #ffffff;
+  color: #172b45;
+}
+
+body:has(aside) main th {
+  color: #087b59 !important;
+}
+
+body:has(aside) main td {
+  border-color: #e2e8f0 !important;
+}
+
+
+/* MOBILE BROWSER SIZE FIX */
+@media (max-width: 767px) {
+  html {
+    width: 100% !important;
+    min-width: 320px;
+    zoom: 1 !important;
+    font-size: 16px !important;
+  }
+
+  body {
+    width: 100% !important;
+    min-width: 320px;
+    margin: 0 !important;
+    overflow-x: hidden !important;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  #__next,
+  main,
+  .rcb-shell {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+
+
+/* ROYAL CRICKET ADMIN PROFESSIONAL THEME */
+.admin-content {
+  color: #243449;
+}
+
+.admin-content h1,
+.admin-content h2,
+.admin-content h3 {
+  color: #173b78;
+  font-weight: 800;
+}
+
+.admin-content button {
+  border-radius: 10px;
+  font-weight: 700;
+  transition: all .2s ease;
+}
+
+.admin-content button:hover {
+  filter: brightness(.96);
+  transform: translateY(-1px);
+}
+
+.admin-content input,
+.admin-content select,
+.admin-content textarea {
+  max-width: 100%;
+  border: 1px solid #d7e0eb;
+  border-radius: 9px;
+  background: #fff;
+  padding: 10px 12px;
+  color: #243449;
+  outline: none;
+}
+
+.admin-content input:focus,
+.admin-content select:focus,
+.admin-content textarea:focus {
+  border-color: #009270;
+  box-shadow: 0 0 0 3px rgba(0,146,112,.12);
+}
+
+.admin-content table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: white;
+}
+
+.admin-content th {
+  background: #eaf2f8;
+  color: #173b78;
+  font-weight: 800;
+  text-align: left;
+  padding: 12px;
+}
+
+.admin-content td {
+  border-bottom: 1px solid #edf1f5;
+  padding: 12px;
+}
+
+.admin-content tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-content a {
+  transition: color .2s ease;
+}
+
+@media (max-width: 640px) {
+  .admin-content {
+    overflow-x: hidden;
+  }
+  .admin-content table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .admin-content input,
+  .admin-content select,
+  .admin-content textarea {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* ROYAL CRICKET DASHBOARD PREMIUM UPDATE */
+.admin-content .rounded-2xl {
+  border-radius: 16px;
+}
+
+.admin-content section {
+  margin-bottom: 22px;
+}
+
+.admin-content .shadow-sm {
+  box-shadow: 0 4px 18px rgba(23,59,120,.06);
+}
+
+.admin-content .hover\:shadow-lg:hover {
+  box-shadow: 0 12px 28px rgba(23,59,120,.13);
+}
+
+.admin-content .bg-white {
+  background-color: #ffffff;
+}
+
+.admin-content .border-gray-200 {
+  border-color: #e3eaf2;
+}
+
+.admin-content .text-gray-500 {
+  color: #64748b;
+}
+
+.admin-content .bg-\[\#009270\] {
+  background-color: #009270;
+}
+
+.admin-content a:focus-visible,
+.admin-content button:focus-visible {
+  outline: 3px solid rgba(245,158,11,.55);
+  outline-offset: 3px;
+}
+
+@media(max-width:640px) {
+  .admin-content section {
+    margin-bottom: 16px;
+  }
+  .admin-content .p-5 {
+    padding: 14px;
+  }
+}
+
+/* ROYAL CRICKET MATCHES & TEAMS ADMIN UPDATE */
+
+.admin-content .rounded-xl,
+.admin-content .rounded-2xl {
+  border-radius: 16px;
+}
+
+.admin-content table {
+  border: 1px solid #e2eaf2;
+  box-shadow: 0 4px 15px rgba(23,59,120,.05);
+}
+
+.admin-content th {
+  background: linear-gradient(90deg,#173b78,#24569b);
+  color: white;
+  padding: 14px;
+  font-size: 12px;
+  letter-spacing: .3px;
+}
+
+.admin-content td {
+  padding: 13px 14px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.admin-content tbody tr:hover {
+  background: #f0faf7;
+}
+
+.admin-content input,
+.admin-content select,
+.admin-content textarea {
+  min-height: 42px;
+  font-size: 14px;
+}
+
+.admin-content button {
+  min-height: 38px;
+}
+
+.admin-content .bg-blue-600,
+.admin-content .bg-blue-700 {
+  background-color: #173b78;
+  color: white;
+}
+
+.admin-content .bg-green-600,
+.admin-content .bg-emerald-600 {
+  background-color: #009270;
+  color: white;
+}
+
+.admin-content .bg-red-600 {
+  background-color: #dc3545;
+  color: white;
+}
+
+.admin-content .bg-yellow-500 {
+  background-color: #f59e0b;
+  color: #173b78;
+}
+
+.admin-content .bg-gray-50 {
+  background-color: #f7f9fc;
+}
+
+.admin-content .border-gray-200 {
+  border-color: #e2eaf2;
+}
+
+@media(max-width:640px) {
+  .admin-content table {
+    min-width: 560px;
+  }
+
+  .admin-content button {
+    max-width: 100%;
+  }
+
+  .admin-content .grid {
+    row-gap: 14px;
+  }
+}
+
+
+/* ROYAL CRICKET LIVE SCORING & TOURNAMENT THEME */
+
+.admin-content .bg-green-900,
+.admin-content .bg-green-950 {
+  background-color: #075e4b;
+  color: white;
+}
+
+.admin-content .bg-green-800 {
+  background-color: #007a5e;
+  color: white;
+}
+
+.admin-content .bg-green-600,
+.admin-content .bg-emerald-600 {
+  background-color: #009270;
+  color: white;
+}
+
+.admin-content .bg-blue-900,
+.admin-content .bg-blue-950 {
+  background-color: #173b78;
+  color: white;
+}
+
+.admin-content .bg-yellow-400,
+.admin-content .bg-yellow-500 {
+  background-color: #f59e0b;
+  color: #173b78;
+}
+
+.admin-content .rounded-lg,
+.admin-content .rounded-xl,
+.admin-content .rounded-2xl {
+  border-radius: 14px;
+}
+
+.admin-content .shadow-md,
+.admin-content .shadow-lg {
+  box-shadow: 0 6px 20px rgba(23,59,120,.10);
+}
+
+.admin-content table th {
+  background: linear-gradient(90deg,#173b78,#24569b);
+  color: white;
+  padding: 13px;
+  white-space: nowrap;
+}
+
+.admin-content table td {
+  padding: 12px;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.admin-content table tbody tr:hover {
+  background: #effaf6;
+}
+
+.admin-content input:focus,
+.admin-content select:focus,
+.admin-content textarea:focus {
+  border-color: #009270;
+  box-shadow: 0 0 0 3px rgba(0,146,112,.13);
+}
+
+.admin-content button {
+  font-weight: 800;
+  transition: .2s ease;
+}
+
+.admin-content button:active {
+  transform: scale(.97);
+}
+
+.admin-content .text-green-700 {
+  color: #007a5e;
+}
+
+.admin-content .text-blue-700 {
+  color: #173b78;
+}
+
+.admin-content .text-yellow-600 {
+  color: #b77908;
+}
+
+@media(max-width:640px) {
+  .admin-content table {
+    min-width: 520px;
+  }
+
+  .admin-content .overflow-x-auto {
+    max-width: 100%;
+  }
+
+  .admin-content button {
+    min-height: 40px;
+  }
+}
+
+
+/* ROYAL CRICKET PUBLIC WEBSITE DESIGN */
+
+body:not(:has(.admin-content)) main {
+  background: #f1f3f2;
+  color: #243449;
+}
+
+body:not(:has(.admin-content)) main h1,
+body:not(:has(.admin-content)) main h2,
+body:not(:has(.admin-content)) main h3 {
+  color: #073b4c;
+  font-weight: 800;
+}
+
+body:not(:has(.admin-content)) main .bg-white {
+  background: #ffffff;
+}
+
+body:not(:has(.admin-content)) main .rounded-xl,
+body:not(:has(.admin-content)) main .rounded-2xl {
+  border-radius: 14px;
+}
+
+body:not(:has(.admin-content)) main .shadow-sm,
+body:not(:has(.admin-content)) main .shadow-md {
+  box-shadow: 0 4px 16px rgba(7,59,76,.07);
+}
+
+body:not(:has(.admin-content)) main a {
+  transition: all .2s ease;
+}
+
+body:not(:has(.admin-content)) main a:hover {
+  color: #007a5e;
+}
+
+body:not(:has(.admin-content)) main button {
+  border-radius: 9px;
+  font-weight: 700;
+}
+
+body:not(:has(.admin-content)) main table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+body:not(:has(.admin-content)) main th {
+  background: #007a5e;
+  color: white;
+  padding: 12px;
+  text-align: left;
+}
+
+body:not(:has(.admin-content)) main td {
+  padding: 11px;
+  border-bottom: 1px solid #e8eeeb;
+}
+
+body:not(:has(.admin-content)) main tr:hover {
+  background: #edf7f0;
+}
+
+body:not(:has(.admin-content)) main input,
+body:not(:has(.admin-content)) main select {
+  border: 1px solid #d7e2dc;
+  border-radius: 9px;
+  padding: 10px;
+  max-width: 100%;
+}
+
+@media(max-width:640px) {
+  body:not(:has(.admin-content)) main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  body:not(:has(.admin-content)) main table {
+    min-width: 480px;
+  }
+
+  body:not(:has(.admin-content)) main .overflow-x-auto {
+    max-width: 100%;
+  }
+}
+
+
+
+
+/* ROYAL CRICKET HOMEPAGE PREMIUM FINISH */
+
+.public-home {
+  background: #f3f6f4;
+}
+
+.public-home .home-hero {
+  background: linear-gradient(120deg,#075e4b,#009270,#173b78);
+  color: white;
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 10px 28px rgba(0,80,60,.16);
+}
+
+.public-home .home-hero h1,
+.public-home .home-hero h2,
+.public-home .home-hero p {
+  color: white;
+}
+
+.public-home section {
+  border-radius: 14px;
+}
+
+.public-home section > a,
+.public-home section a {
+  transition: all .2s ease;
+}
+
+.public-home section a:hover {
+  color: #009270;
+}
+
+.public-home .home-section-title {
+  background: linear-gradient(90deg,#173b78,#24569b);
+  color: white;
+  padding: 13px 16px;
+  font-weight: 900;
+}
+
+.public-home .home-section-title a {
+  color: #fcd34d;
+}
+
+.public-home .match-card {
+  border: 1px solid #e2ebe5;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 4px 14px rgba(23,59,120,.06);
+}
+
+.public-home .match-card:hover {
+  border-color: #009270;
+  box-shadow: 0 8px 22px rgba(0,146,112,.12);
+}
+
+@media(max-width:640px) {
+  .public-home .home-hero {
+    padding: 20px 16px;
+    border-radius: 14px;
+  }
+}
+
+/* ROYAL CRICKET NEWS, VIDEOS, RANKINGS & PLAYER HUB */
+
+body:not(:has(.admin-content)) main {
+  color: #243449;
+}
+
+body:not(:has(.admin-content)) main h1 {
+  font-weight: 900;
+  letter-spacing: -.4px;
+  color: #173b78;
+}
+
+body:not(:has(.admin-content)) main h2,
+body:not(:has(.admin-content)) main h3 {
+  font-weight: 800;
+  color: #173b78;
+}
+
+body:not(:has(.admin-content)) main img {
+  max-width: 100%;
+}
+
+body:not(:has(.admin-content)) main .rounded-lg,
+body:not(:has(.admin-content)) main .rounded-xl,
+body:not(:has(.admin-content)) main .rounded-2xl {
+  border-radius: 14px;
+}
+
+body:not(:has(.admin-content)) main .border {
+  border-color: #e2eaf2;
+}
+
+body:not(:has(.admin-content)) main .shadow-sm {
+  box-shadow: 0 4px 16px rgba(23,59,120,.07);
+}
+
+body:not(:has(.admin-content)) main .shadow-md,
+body:not(:has(.admin-content)) main .shadow-lg {
+  box-shadow: 0 8px 22px rgba(23,59,120,.10);
+}
+
+/* Player Hub and Ranking Tables */
+body:not(:has(.admin-content)) main table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+body:not(:has(.admin-content)) main table th {
+  background: linear-gradient(90deg,#173b78,#24569b);
+  color: white;
+  padding: 13px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+body:not(:has(.admin-content)) main table td {
+  padding: 12px;
+  border-bottom: 1px solid #edf1f5;
+  font-size: 13px;
+}
+
+body:not(:has(.admin-content)) main table tr:hover {
+  background: #effaf6;
+}
+
+/* Player profile and news cards */
+body:not(:has(.admin-content)) main .bg-white {
+  background: #fff;
+}
+
+body:not(:has(.admin-content)) main a {
+  transition: all .2s ease;
+}
+
+body:not(:has(.admin-content)) main a:hover {
+  color: #009270;
+}
+
+/* Forms and search */
+body:not(:has(.admin-content)) main input,
+body:not(:has(.admin-content)) main select,
+body:not(:has(.admin-content)) main textarea {
+  border: 1px solid #d7e2dc;
+  border-radius: 9px;
+  padding: 10px 12px;
+  max-width: 100%;
+}
+
+body:not(:has(.admin-content)) main input:focus,
+body:not(:has(.admin-content)) main select:focus {
+  outline: none;
+  border-color: #009270;
+  box-shadow: 0 0 0 3px rgba(0,146,112,.12);
+}
+
+@media(max-width:640px) {
+  body:not(:has(.admin-content)) main {
+    padding-bottom: 85px;
+  }
+
+  body:not(:has(.admin-content)) main table {
+    min-width: 500px;
+  }
+
+  body:not(:has(.admin-content)) main .overflow-x-auto {
+    max-width: 100%;
+  }
+
+  body:not(:has(.admin-content)) main img {
+    object-fit: cover;
+  }
+}
+
+
+/* ROYAL CRICKET BEDAULI - ADMIN PREMIUM THEME */
+.admin-content {
+  background: #eef2f7;
+  color: #172b4d;
+}
+
+.admin-content h1,
+.admin-content h2,
+.admin-content h3,
+.admin-content h4 {
+  color: #102448;
+  font-weight: 800;
+}
+
+.admin-content section,
+.admin-content .rounded-xl,
+.admin-content .rounded-2xl {
+  border-radius: 14px;
+}
+
+.admin-content .bg-white {
+  background-color: #ffffff;
+  border-color: #dce3ed;
+}
+
+.admin-content .border-gray-200,
+.admin-content .border-gray-100 {
+  border-color: #dce3ed;
+}
+
+.admin-content input,
+.admin-content select,
+.admin-content textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background-color: #fff;
+  color: #172b4d;
+  min-height: 40px;
+}
+
+.admin-content input:focus,
+.admin-content select:focus,
+.admin-content textarea:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
+.admin-content table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  background: white;
+}
+
+.admin-content table th {
+  background: #102448;
+  color: #ffd43b;
+  padding: 12px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.admin-content table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #e8edf4;
+  color: #334155;
+  font-size: 12px;
+}
+
+.admin-content table tbody tr:hover {
+  background: #f1f6fc;
+}
+
+.admin-content button {
+  border-radius: 9px;
+  font-weight: 700;
+  transition: filter .2s ease, transform .2s ease;
+}
+
+.admin-content button:hover {
+  filter: brightness(.96);
+}
+
+.admin-content button:active {
+  transform: scale(.98);
+}
+
+.admin-content .bg-blue-600,
+.admin-content .bg-blue-700,
+.admin-content .bg-blue-800 {
+  background-color: #17458b;
+  color: white;
+}
+
+.admin-content .bg-green-600,
+.admin-content .bg-emerald-600 {
+  background-color: #087b68;
+  color: white;
+}
+
+.admin-content .bg-yellow-400,
+.admin-content .bg-yellow-500,
+.admin-content .bg-amber-400,
+.admin-content .bg-amber-500 {
+  background-color: #ffd43b;
+  color: #102448;
+}
+
+.admin-content .text-green-700,
+.admin-content .text-emerald-700 {
+  color: #087b68;
+}
+
+.admin-content .text-blue-700,
+.admin-content .text-blue-800 {
+  color: #17458b;
+}
+
+.admin-content .text-yellow-600,
+.admin-content .text-amber-600 {
+  color: #a66b00;
+}
+
+.admin-content .shadow-sm,
+.admin-content .shadow-md,
+.admin-content .shadow-lg {
+  box-shadow: 0 3px 12px rgba(16, 36, 72, .07);
+}
+
+.admin-content .overflow-x-auto {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .admin-content {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .admin-content table {
+    min-width: 600px;
+  }
+
+  .admin-content table th,
+  .admin-content table td {
+    padding: 10px;
+  }
+
+  .admin-content button {
+    max-width: 100%;
+  }
+}
+
+/* Keep destructive actions visibly red */
+.admin-content .bg-red-600,
+.admin-content .bg-red-700 {
+  background-color: #dc2626;
+  color: white;
+}
+
+/* Premium admin section headings */
+.admin-content .border-b-2 {
+  border-color: #17458b;
+}
+

@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+
+const navItems = [
+  { label: "Dashboard", href: "/admin/dashboard", icon: "🏠" },
+  { label: "Matches", href: "/admin/matches", icon: "🏏" },
+  { label: "Live Scoring", href: "/admin/live-scoring", icon: "📊" },
+  { label: "Teams & Players", href: "/admin/teams", icon: "👥" },
+  { label: "Tournaments", href: "/admin/tournaments", icon: "🏆" },
+  { label: "Scorecards", href: "/admin/scorecards", icon: "📋" },
+  { label: "Points Table", href: "/admin/points-table", icon: "📈" },
+  { label: "News Management", href: "/admin/news", icon: "📰" },
+  { label: "Videos Management", href: "/admin/videos", icon: "🎬" },
+];
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (pathname === "/admin") {
+      setLoading(false);
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+
+      if (!currentUser) router.replace("/admin");
+    });
+
+    return () => unsubscribe();
+  }, [pathname, router]);
+
+  async function handleLogout() {
+    await signOut(auth);
+    router.replace("/admin");
+  }
+
+  if (pathname === "/admin") return <>{children}</>;
+
+  if (loading || !user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#eef2f7]">
+        <div className="rounded-2xl bg-white px-8 py-7 text-center shadow-lg">
+          <div className="mb-3 text-4xl">🏏</div>
+          <p className="font-bold text-[#007a5e]">ROYAL CRICKET BEDAULI</p>
+          <p className="mt-2 text-sm text-gray-500">Loading Admin Panel...</p>
+        </div>
+      </main>
+    );
+  }
+
+  const currentPage =
+    navItems.find((item) => pathname.startsWith(item.href))?.label ||
+    "Admin Panel";
+
+  return (
+    <div className="min-h-screen bg-[#eef2f7] lg:flex">
+      {menuOpen && (
+        <button
+          aria-label="Close sidebar"
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-[255px] flex-col bg-gradient-to-b from-[#123b75] to-[#092653] text-white shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-[72px] items-center gap-3 border-b border-white/15 px-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-2xl">
+            🏏
+          </div>
+          <div className="min-w-0">
+            <p className="text-lg font-black tracking-wide">ROYAL</p>
+            <p className="text-[10px] font-extrabold tracking-[2px] text-[#ffd43b]">
+              CRICKET BEDAULI
+            </p>
+          </div>
+          <button
+            onClick={() => setMenuOpen(false)}
+            className="ml-auto rounded-lg px-2 py-1 text-xl text-white lg:hidden"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="px-4 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[2px] text-blue-200">
+          Main Menu
+        </div>
+
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+          {navItems.map((item) => {
+            const active = pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMenuOpen(false)}
+                className={`flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-semibold transition ${
+                  active
+                    ? "bg-[#009270] text-white shadow-md ring-1 ring-white/20"
+                    : "text-blue-100 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <span className="text-lg">{item.icon}</span>
+                <span>{item.label}</span>
+                {active && (
+                  <span className="ml-auto h-2 w-2 rounded-full bg-[#ffd43b]" />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-white/15 p-3">
+          <Link
+            href="/"
+            className="mb-2 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-emerald-200 hover:bg-white/10"
+          >
+            <span>🌐</span>
+            Back to Website
+          </Link>
+          <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+            <p className="text-xs font-bold text-[#ffd43b]">
+              ROYAL CRICKET BEDAULI
+            </p>
+            <p className="mt-1 text-[10px] text-blue-200">
+              Bedauli, Kapilvastu, Nepal
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1 pb-[68px] lg:pb-0">
+        <header className="sticky top-0 z-30 flex h-[66px] items-center justify-between border-b border-gray-200 bg-white px-3 shadow-sm sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              onClick={() => setMenuOpen(true)}
+              className="rounded-lg bg-gray-100 px-3 py-2 text-xl text-[#007a5e] lg:hidden"
+            >
+              ☰
+            </button>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-extrabold text-[#17345c] sm:text-lg">
+                {currentPage}
+              </h1>
+              <p className="hidden text-[11px] text-gray-500 sm:block">
+                Royal Cricket Bedauli • Admin Control Panel
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-4">
+            <Link
+              href="/"
+              className="rounded-lg bg-[#e8f5f0] px-3 py-2 text-[11px] font-bold text-[#007a5e] hover:bg-[#d6eee5] sm:text-xs"
+            >
+              Website ↗
+            </Link>
+            <div className="hidden max-w-[170px] text-right sm:block">
+              <p className="truncate text-xs font-bold text-gray-800">
+                {user.email}
+              </p>
+              <p className="text-[10px] text-[#009270]">Administrator</p>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600 hover:bg-red-100 sm:text-xs"
+            >
+              Logout
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1500px] p-3 sm:p-5 lg:p-6">
+          {children}
+        </main>
+      </div>
+
+      <nav className="fixed bottom-0 left-0 right-0 z-40 grid h-[62px] grid-cols-5 border-t border-gray-200 bg-white shadow-[0_-3px_12px_rgba(0,0,0,0.07)] lg:hidden">
+        {[
+          { label: "Home", href: "/admin/dashboard", icon: "🏠" },
+          { label: "Score", href: "/admin/live-scoring", icon: "📊" },
+          { label: "Matches", href: "/admin/matches", icon: "🏏" },
+          { label: "Teams", href: "/admin/teams", icon: "👥" },
+          { label: "Tournaments", href: "/admin/tournaments", icon: "🏆" },
+        ].map((item) => {
+          const active = pathname.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold ${
+                active ? "text-[#009270]" : "text-gray-500"
+              }`}
+            >
+              <span className="text-lg">{item.icon}</span>
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
