@@ -86,6 +86,12 @@ export default function LiveScoringPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [showSetupModal, setShowSetupModal] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [editOvers, setEditOvers] = useState("10");
+  const [showFullScorecard, setShowFullScorecard] = useState(false);
+  const [scorecardInnings, setScorecardInnings] = useState(1);
+  const [toast, setToast] = useState("");
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -406,6 +412,9 @@ export default function LiveScoringPage() {
         bowlerWicket,
         nextStriker,
         nextNonStriker,
+        previousScore: { ...score },
+        previousPlayers: { striker, nonStriker, bowler },
+        previousStatus: selectedMatch.status || "Live",
         recordedAt: new Date().toISOString(),
       };
 
@@ -508,6 +517,218 @@ export default function LiveScoringPage() {
     }
   }
 
+
+  function showToast(text: string) {
+    setToast(text);
+    window.setTimeout(() => setToast(""), 2800);
+  }
+
+  async function copyWhatsAppScore() {
+    if (!selectedMatch) return;
+
+    const battingName = battingTeam === "A"
+      ? selectedMatch.teamA
+      : selectedMatch.teamB;
+
+    const text = [
+      "🏏 ROYAL CRICKET BEDAULI",
+      `${selectedMatch.teamA} vs ${selectedMatch.teamB}`,
+      `Batting: ${battingName}`,
+      `Score: ${score.runs}/${score.wickets}`,
+      `Overs: ${Math.floor(score.balls / 6)}.${score.balls % 6}`,
+      `Run Rate: ${score.balls ? (score.runs * 6 / score.balls).toFixed(2) : "0.00"}`,
+      `Innings: ${score.innings}`,
+      score.innings === 2 && selectedMatch.inningsScores?.["1"]
+        ? `Target: ${(selectedMatch.inningsScores["1"].runs || 0) + 1}`
+        : "",
+      "Royal Cricket Bedauli"
+    ].filter(Boolean).join("\n");
+
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Score copied! WhatsApp par share karein.");
+    } catch {
+      setMessage("Clipboard copy nahi hua. Browser permission check karein.");
+    }
+  }
+
+  async function undoLastDelivery() {
+    if (!selectedId || !selectedMatch || saving) return;
+
+    const rows = selectedMatch.scoreHistory || [];
+    const last = [...rows].reverse().find(
+      (item: any) => item.innings === score.innings
+    );
+
+    if (!last) {
+      showToast("Undo ke liye delivery available nahi hai.");
+      return;
+    }
+
+    if (!last.previousScore || !last.previousPlayers) {
+      showToast("Ye purani delivery hai. Iska safe Undo backup nahi hai.");
+      return;
+    }
+
+    const lastIndex = rows.lastIndexOf(last);
+    const updatedHistory = rows.filter((_: any, index: number) => index !== lastIndex);
+    const restoredScore = last.previousScore as Score;
+    const restoredPlayers = last.previousPlayers;
+
+    const updatedInnings = { ...(selectedMatch.inningsScores || {}) };
+    if (score.innings === 2) delete updatedInnings["2"];
+
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, "matches", selectedId), {
+        liveScore: restoredScore,
+        livePlayers: restoredPlayers,
+        scoreHistory: updatedHistory,
+        inningsScores: updatedInnings,
+        status: last.previousStatus || "Live",
+        winner: "",
+        winnerTeam: "",
+        result: "",
+        updatedAt: serverTimestamp(),
+      });
+
+      await publishMatch(selectedId);
+
+      setScore(restoredScore);
+      setStriker(restoredPlayers.striker || "");
+      setNonStriker(restoredPlayers.nonStriker || "");
+      setBowler(restoredPlayers.bowler || "");
+      setDismissedPlayer("");
+
+      setMatches((previous) => previous.map((match) =>
+        match.id === selectedId
+          ? {
+              ...match,
+              liveScore: restoredScore,
+              livePlayers: restoredPlayers,
+              scoreHistory: updatedHistory,
+              inningsScores: updatedInnings,
+              status: last.previousStatus || "Live",
+              winner: "",
+              winnerTeam: "",
+              result: "",
+            }
+          : match
+      ));
+
+      showToast("Last delivery Undo ho gayi.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Undo save nahi hua.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveMatchSetup() {
+    if (!selectedId || !selectedMatch) return;
+
+    const oversValue = Number(editOvers);
+    if (!Number.isInteger(oversValue) || oversValue < 1 || oversValue > 50) {
+      showToast("Overs 1 se 50 ke beech select karein.");
+      return;
+    }
+
+    if (score.balls > oversValue * 6) {
+      showToast("Naye overs current balls se kam nahi ho sakte.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, "matches", selectedId), {
+        overs: oversValue,
+        updatedAt: serverTimestamp(),
+      });
+      await publishMatch(selectedId);
+
+      setMatches((previous) => previous.map((match) =>
+        match.id === selectedId ? { ...match, overs: oversValue } : match
+      ));
+
+      setShowSetupModal(false);
+      showToast("Match overs update ho gaye.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Match setup update nahi hua.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function resetMatchScore() {
+    if (!selectedId || !selectedMatch || saving) return;
+
+    const resetScore: Score = {
+      runs: 0,
+      wickets: 0,
+      balls: 0,
+      innings: 1,
+      inningsComplete: false,
+    };
+
+    const emptyPlayers = {
+      striker: "",
+      nonStriker: "",
+      bowler: "",
+    };
+
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, "matches", selectedId), {
+        liveScore: resetScore,
+        livePlayers: emptyPlayers,
+        currentBattingTeam: "A",
+        scoreHistory: [],
+        inningsScores: {},
+        winner: "",
+        winnerTeam: "",
+        result: "",
+        status: "Upcoming",
+        updatedAt: serverTimestamp(),
+      });
+
+      await publishMatch(selectedId);
+
+      setScore(resetScore);
+      setBattingTeam("A");
+      setStriker("");
+      setNonStriker("");
+      setBowler("");
+      setDismissedPlayer("");
+      setShowResetModal(false);
+
+      setMatches((previous) => previous.map((match) =>
+        match.id === selectedId
+          ? {
+              ...match,
+              liveScore: resetScore,
+              livePlayers: emptyPlayers,
+              currentBattingTeam: "A",
+              scoreHistory: [],
+              inningsScores: {},
+              winner: "",
+              winnerTeam: "",
+              result: "",
+              status: "Upcoming",
+            }
+          : match
+      ));
+
+      showToast("Match score reset ho gaya.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Match reset nahi hua.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (loading) {
     return (
       <main className="min-h-screen bg-green-950 p-6 text-white">
@@ -532,23 +753,23 @@ export default function LiveScoringPage() {
     <main className="min-h-screen bg-green-950 p-6 text-white">
       <button
         onClick={() => router.push("/admin/dashboard")}
-        className="mb-6 rounded-lg bg-green-800 px-4 py-2"
+        className="mb-6 rounded-lg bg-[#e6f7ef] px-4 py-2"
       >
         ← Dashboard
       </button>
 
-      <h1 className="mb-2 text-3xl font-black text-yellow-400">
+      <h1 className="mb-2 text-3xl font-black text-[#007a5e]">
         ROYAL CRICKET BEDAULI
       </h1>
-      <h2 className="mb-6 text-xl font-bold">Live Cricket Scoring</h2>
+      <h2 className="mb-3 text-sm font-bold text-[#007a5e]">Live Cricket Scoring</h2>
 
-      <section className="mx-auto max-w-xl space-y-5">
+      <section className="mx-auto max-w-2xl space-y-4">
         <label className="block">
           Select Match
           <select
             value={selectedId}
             onChange={(e) => selectMatch(e.target.value)}
-            className="mt-2 w-full rounded-lg bg-white p-3 text-black"
+            className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
           >
             <option value="">Select Match</option>
             {matches.map((match) => (
@@ -561,27 +782,27 @@ export default function LiveScoringPage() {
 
         {selectedMatch && (
           <>
-            <div className="rounded-2xl bg-green-900 p-4">
-              <p className="text-center text-sm text-yellow-300">
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
+              <p className="text-center text-sm text-[#009270]">
                 {selectedMatch.teamA} vs {selectedMatch.teamB}
               </p>
               <div className="my-3 text-center">
-                <div className="text-4xl font-black text-yellow-400">
+                <div className="text-5xl font-black tracking-tight text-[#102a43]">
                   {score.runs}/{score.wickets}
                 </div>
                 <p className="mt-2">
                   Overs: {overs} / {selectedMatch.overs || 10} | Run Rate: {runRate}
                 </p>
-                <p className="text-sm text-gray-300">
+                <p className="text-sm text-slate-500">
                   Innings {score.innings} | Extras: {inningsExtras}
                 </p>
                 {score.innings === 2 && targetToWin !== null && (
-                  <p className="mt-2 text-sm font-bold text-yellow-300">
+                  <p className="mt-2 text-sm font-bold text-[#009270]">
                     Target: {targetToWin} | Runs needed: {Math.max(0, targetToWin - score.runs)}
                   </p>
                 )}
                 {score.inningsComplete && (
-                  <p className="mt-2 font-bold text-yellow-300">
+                  <p className="mt-2 font-bold text-[#009270]">
                     INNINGS COMPLETE
                   </p>
                 )}
@@ -589,7 +810,7 @@ export default function LiveScoringPage() {
                   <button
                     onClick={startSecondInnings}
                     disabled={saving}
-                    className="mt-3 w-full rounded-lg bg-yellow-400 p-3 font-bold text-green-950 disabled:opacity-50"
+                    className="mt-3 w-full rounded-2xl bg-[#ffd43b] p-3.5 font-black text-[#102a43] shadow-sm disabled:opacity-50"
                   >
                     {saving ? "Starting..." : "START 2ND INNINGS"}
                   </button>
@@ -597,8 +818,8 @@ export default function LiveScoringPage() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-green-900 p-4 space-y-4">
-              <h3 className="text-lg font-bold text-yellow-400">Batting Team</h3>
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)] space-y-4">
+              <h3 className="text-lg font-bold text-[#007a5e]">Batting Team</h3>
 
               <select
                 value={battingTeam}
@@ -608,7 +829,7 @@ export default function LiveScoringPage() {
                   setNonStriker("");
                   setBowler("");
                 }}
-                className="w-full rounded-lg bg-white p-3 text-black"
+                className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
               >
                 <option value="A">{selectedMatch.teamA}</option>
                 <option value="B">{selectedMatch.teamB}</option>
@@ -619,7 +840,7 @@ export default function LiveScoringPage() {
                 <select
                   value={striker}
                   onChange={(e) => setStriker(e.target.value)}
-                  className="mt-2 w-full rounded-lg bg-white p-3 text-black"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
                 >
                   <option value="">Select Striker</option>
                   {battingPlayers
@@ -635,7 +856,7 @@ export default function LiveScoringPage() {
                 <select
                   value={nonStriker}
                   onChange={(e) => setNonStriker(e.target.value)}
-                  className="mt-2 w-full rounded-lg bg-white p-3 text-black"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
                 >
                   <option value="">Select Non-Striker</option>
                   {battingPlayers
@@ -651,7 +872,7 @@ export default function LiveScoringPage() {
                 <select
                   value={bowler}
                   onChange={(e) => setBowler(e.target.value)}
-                  className="mt-2 w-full rounded-lg bg-white p-3 text-black"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
                 >
                   <option value="">Select Bowler</option>
                   {bowlingPlayers.map((player) => (
@@ -663,46 +884,46 @@ export default function LiveScoringPage() {
               <button
                 onClick={savePlayers}
                 disabled={saving}
-                className="w-full rounded-lg bg-yellow-400 p-3 font-bold text-green-950 disabled:opacity-50"
+                className="w-full rounded-2xl bg-[#ffd43b] p-3.5 font-black text-[#102a43] shadow-sm disabled:opacity-50"
               >
                 Save Player Selection
               </button>
             </div>
 
-            <div className="rounded-2xl bg-green-900 p-5">
-              <h3 className="mb-4 text-xl font-bold text-yellow-400">Runs</h3>
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
+              <h3 className="mb-4 text-xl font-bold text-[#007a5e]">Runs</h3>
               <div className="grid grid-cols-3 gap-3">
                 {[0, 1, 2, 3, 4, 5, 6].map((run) => (
                   <button
                     key={run}
                     onClick={() => addDelivery(run === 0 ? "Dot Ball" : String(run), run, 0, true)}
                     disabled={saving || score.inningsComplete}
-                    className="rounded-lg bg-yellow-400 p-4 text-xl font-black text-green-950 disabled:opacity-50"
+                    className="rounded-2xl border border-[#e7b928] bg-[#ffd43b] p-4 text-2xl font-black text-[#102a43] shadow-sm transition active:scale-95 disabled:opacity-50"
                   >
                     {run}
                   </button>
                 ))}
               </div>
 
-              <h3 className="mb-3 mt-5 font-bold text-yellow-400">Extras</h3>
+              <h3 className="mb-3 mt-5 font-bold text-[#007a5e]">Extras</h3>
               <div className="grid grid-cols-2 gap-3">
-                <button onClick={() => addDelivery("Wide +1", 0, 1, false, "Wide")} disabled={saving} className="rounded-lg bg-blue-500 p-3 font-bold disabled:opacity-50">Wide +1</button>
-                <button onClick={() => addDelivery("No Ball +1", 0, 1, false, "No Ball")} disabled={saving} className="rounded-lg bg-blue-500 p-3 font-bold disabled:opacity-50">No Ball +1</button>
-                <button onClick={() => addDelivery("Bye +1", 0, 1, true, "Bye")} disabled={saving} className="rounded-lg bg-indigo-500 p-3 font-bold disabled:opacity-50">Bye +1</button>
-                <button onClick={() => addDelivery("Leg Bye +1", 0, 1, true, "Leg Bye")} disabled={saving} className="rounded-lg bg-indigo-500 p-3 font-bold disabled:opacity-50">Leg Bye +1</button>
+                <button onClick={() => addDelivery("Wide +1", 0, 1, false, "Wide")} disabled={saving} className="rounded-lg bg-[#2563eb] p-3 font-bold disabled:opacity-50">Wide +1</button>
+                <button onClick={() => addDelivery("No Ball +1", 0, 1, false, "No Ball")} disabled={saving} className="rounded-lg bg-[#2563eb] p-3 font-bold disabled:opacity-50">No Ball +1</button>
+                <button onClick={() => addDelivery("Bye +1", 0, 1, true, "Bye")} disabled={saving} className="rounded-lg bg-[#4f46e5] p-3 font-bold disabled:opacity-50">Bye +1</button>
+                <button onClick={() => addDelivery("Leg Bye +1", 0, 1, true, "Leg Bye")} disabled={saving} className="rounded-lg bg-[#4f46e5] p-3 font-bold disabled:opacity-50">Leg Bye +1</button>
               </div>
 
-              <h3 className="mb-3 mt-5 font-bold text-yellow-400">Wicket</h3>
+              <h3 className="mb-3 mt-5 font-bold text-[#007a5e]">Wicket</h3>
               <label className="block text-sm">
                 Dismissal Type
-                <select value={wicketType} onChange={(e) => setWicketType(e.target.value)} className="mt-2 w-full rounded-lg bg-white p-3 text-black">
+                <select value={wicketType} onChange={(e) => setWicketType(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100">
                   {wicketTypes.map((type) => <option key={type}>{type}</option>)}
                 </select>
               </label>
 
               <label className="mt-3 block text-sm">
                 Out Batsman
-                <select value={dismissedPlayer} onChange={(e) => setDismissedPlayer(e.target.value)} className="mt-2 w-full rounded-lg bg-white p-3 text-black">
+                <select value={dismissedPlayer} onChange={(e) => setDismissedPlayer(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100">
                   <option value="">Select Out Batsman</option>
                   {[striker, nonStriker].filter(Boolean).map((player) => (
                     <option key={player} value={player}>{player}</option>
@@ -713,22 +934,22 @@ export default function LiveScoringPage() {
               <button
                 onClick={() => addDelivery(`Wicket - ${wicketType}`, 0, 0, true, "", true)}
                 disabled={saving || score.inningsComplete}
-                className="mt-3 w-full rounded-lg bg-red-600 p-4 font-bold disabled:opacity-50"
+                className="mt-3 w-full rounded-xl bg-red-600 p-3.5 font-bold shadow-md disabled:opacity-50"
               >
                 CONFIRM WICKET
               </button>
 
-              <div className="mt-4 rounded-xl bg-green-800 p-3 text-center">
+              <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-center text-emerald-800">
                 {saving ? "Saving..." : message || "Ready for next ball"}
               </div>
 
-              <p className="mt-3 text-xs text-gray-300">
+              <p className="mt-3 text-xs text-slate-500">
                 Wicket ke baad naya batsman dropdown se select karein. Over complete hone par bowler manually change karein.
               </p>
             </div>
 
-            <div className="rounded-2xl bg-green-900 p-4">
-              <h3 className="mb-3 font-bold text-yellow-400">Ball-by-Ball History</h3>
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
+              <h3 className="mb-3 font-bold text-[#007a5e]">Ball-by-Ball History</h3>
               <div className="space-y-2">
                 {history
                   .filter((item) => item.innings === score.innings)
@@ -736,7 +957,7 @@ export default function LiveScoringPage() {
                   .reverse()
                   .slice(0, 30)
                   .map((item, index) => (
-                    <div key={`${item.recordedAt}-${index}`} className="rounded-lg bg-green-800 p-3 text-sm">
+                    <div key={`${item.recordedAt}-${index}`} className="rounded-lg bg-[#e6f7ef] p-3 text-sm">
                       <strong>{item.label}</strong>
                       {" — "}
                       {item.striker} vs {item.bowler}
@@ -744,7 +965,7 @@ export default function LiveScoringPage() {
                     </div>
                   ))}
                 {history.length === 0 && (
-                  <p className="text-sm text-gray-300">Abhi koi ball record nahi hai.</p>
+                  <p className="text-sm text-slate-500">Abhi koi ball record nahi hai.</p>
                 )}
               </div>
             </div>
@@ -752,7 +973,7 @@ export default function LiveScoringPage() {
         )}
 
         {matches.length === 0 && (
-          <p className="rounded-lg bg-green-900 p-4">
+          <p className="rounded-2xl bg-[#102a43] p-4 text-white">
             Pehle Teams & Players mein teams save karein, phir Match Management mein match create karein.
           </p>
         )}
