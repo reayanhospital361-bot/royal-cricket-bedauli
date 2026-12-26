@@ -945,7 +945,7 @@ export default function LiveScoringPage() {
             </div>
 
             <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
-              {selectedMatch.status === "Completed" && (
+              {selectedMatch && (
                 <div className="mb-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
                   <h3 className="mb-3 font-bold text-[#007a5e]">Player of the Match</h3>
                   <select
