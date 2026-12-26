@@ -370,7 +370,7 @@ export default function PublicLiveScore() {
             text = `${bowler} to ${batter}, no run. Good tight delivery.`;
           }
 
-          return {
+      return {
             id: index,
             overTag: legalCounter > 0 ? overTag : "0.0",
             text,
@@ -431,6 +431,40 @@ export default function PublicLiveScore() {
       statusLine = `Upcoming · ${m.matchDate || "Date TBA"}`;
     }
 
+
+    // Auto Player of the Match calculation (all innings)
+    const potmMap: Record<string, { runs: number; balls: number; wickets: number; points: number }> = {};
+    (m.scoreHistory || []).forEach((ball) => {
+      const batter = ball.striker;
+      const bowler = ball.bowler;
+      const bRuns = Number(ball.batterRuns || 0);
+      const extraType = String(ball.extraType || ball.extrasType || "").toLowerCase();
+      if (batter) {
+        if (!potmMap[batter]) potmMap[batter] = { runs: 0, balls: 0, wickets: 0, points: 0 };
+        potmMap[batter].runs += bRuns;
+        if (!extraType.includes("wide")) potmMap[batter].balls += 1;
+        potmMap[batter].points += bRuns + (bRuns === 4 ? 1 : bRuns === 6 ? 2 : 0);
+      }
+      if (bowler && ball.bowlerWicket) {
+        if (!potmMap[bowler]) potmMap[bowler] = { runs: 0, balls: 0, wickets: 0, points: 0 };
+        potmMap[bowler].wickets += 1;
+        potmMap[bowler].points += 25;
+      }
+    });
+    const bestEntry = Object.entries(potmMap).sort((a, b) => b[1].points - a[1].points)[0];
+    const autoPotm =
+      bestEntry && bestEntry[1].points > 0
+        ? {
+            name: bestEntry[0],
+            summary: [
+              bestEntry[1].runs > 0 ? `${bestEntry[1].runs} runs (${bestEntry[1].balls}b)` : "",
+              bestEntry[1].wickets > 0 ? `${bestEntry[1].wickets} wkt${bestEntry[1].wickets > 1 ? "s" : ""}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          }
+        : null;
+
     return {
       m,
       innings,
@@ -452,6 +486,7 @@ export default function PublicLiveScore() {
       statusLine,
       currentStats,
       selectedScorecardStats,
+      autoPotm,
     };
   }, [currentMatch, scorecardInnings]);
 
@@ -680,7 +715,9 @@ export default function PublicLiveScore() {
                   </div>
                 </div>
 
-                {matchData.m.playerOfMatch && (
+                
+
+                {(matchData.m.playerOfMatch || matchData.autoPotm) && (
                   <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50 px-3.5 py-2.5 shadow-sm">
                     <div className="flex items-center gap-2.5">
                       <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400/20 text-xl">
@@ -688,11 +725,18 @@ export default function PublicLiveScore() {
                       </span>
                       <div>
                         <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
-                          Player of the Match
+                          {matchData.m.status === "Completed" || matchData.m.playerOfMatch
+                            ? "Player of the Match"
+                            : "Player of the Match (Live Auto)"}
                         </p>
                         <p className="text-sm font-black text-[#111111]">
-                          {matchData.m.playerOfMatch}
+                          {matchData.m.playerOfMatch || matchData.autoPotm?.name}
                         </p>
+                        {!matchData.m.playerOfMatch && matchData.autoPotm?.summary && (
+                          <p className="text-[11px] font-semibold text-amber-800">
+                            {matchData.autoPotm.summary}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
