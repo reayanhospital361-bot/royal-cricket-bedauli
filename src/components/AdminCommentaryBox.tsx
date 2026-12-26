@@ -5,7 +5,26 @@ import { collection, doc, onSnapshot, updateDoc, arrayUnion } from "firebase/fir
 import { db } from "@/lib/firebase";
 
 type CustomComm = { id: number; time: string; tag: string; text: string };
-type Match = { id: string; teamA: string; teamB: string; status?: string; customCommentary?: CustomComm[] };
+type BallRecord = {
+  striker?: string;
+  bowler?: string;
+  runs?: number;
+  extraRuns?: number;
+  extraType?: string;
+  extrasType?: string;
+  wicket?: boolean;
+  wicketType?: string;
+  legal?: boolean;
+};
+type Match = {
+  id: string;
+  teamA: string;
+  teamB: string;
+  status?: string;
+  liveScore?: { runs?: number; wickets?: number; balls?: number };
+  scoreHistory?: BallRecord[];
+  customCommentary?: CustomComm[];
+};
 
 const ONE_TAP_UPDATES = [
   { label: "Toss Update", tag: "Toss", text: "Toss is about to take place shortly." },
@@ -22,6 +41,7 @@ export default function AdminCommentaryBox() {
   const [tag, setTag] = useState("Live Update");
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
@@ -58,6 +78,42 @@ export default function AdminCommentaryBox() {
     }
   }
 
+  async function generateAndPostAI() {
+    if (!currentMatch) return;
+    setAiLoading(true);
+    try {
+      const history = currentMatch.scoreHistory || [];
+      const lastBall = history[history.length - 1] || {};
+      const balls = currentMatch.liveScore?.balls || 0;
+      const overText = `${Math.floor(balls / 6)}.${balls % 6}`;
+      const scoreText = `${currentMatch.liveScore?.runs || 0}/${currentMatch.liveScore?.wickets || 0} (${overText})`;
+
+      const res = await fetch("/api/ai-commentary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bowler: lastBall.bowler || "Bowler",
+          batter: lastBall.striker || "Batter",
+          runs: Number(lastBall.runs || 0) + Number(lastBall.extraRuns || 0),
+          wicket: Boolean(lastBall.wicket),
+          wicketType: lastBall.wicketType || "",
+          extraType: lastBall.extraType || lastBall.extrasType || "",
+          over: overText,
+          score: scoreText,
+        }),
+      });
+      const data = await res.json();
+      if (data.text) {
+        await saveEntry(`AI · ${overText} ov`, data.text);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("AI commentary generate nahi ho saki.");
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
   async function postCommentary(e: React.FormEvent) {
     e.preventDefault();
     await saveEntry(tag, text);
@@ -72,11 +128,21 @@ export default function AdminCommentaryBox() {
 
   return (
     <section className="mx-auto mt-6 max-w-4xl rounded-2xl border border-green-200 bg-white p-4 text-[#222] shadow-sm">
-      <div className="mb-3 flex items-center justify-between border-b border-green-100 pb-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-green-100 pb-2">
         <h2 className="text-base font-black text-[#009270]">🎙️ Live Commentary Box</h2>
-        <a href="/live-score" target="_blank" className="rounded-lg bg-[#009270] px-3 py-1 text-xs font-bold text-white">
-          View Live
-        </a>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={aiLoading || saving || !selectedId}
+            onClick={generateAndPostAI}
+            className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 disabled:opacity-50"
+          >
+            {aiLoading ? "Generating..." : "✨ AI Ball Commentary"}
+          </button>
+          <a href="/live-score" target="_blank" className="rounded-lg bg-[#009270] px-3 py-1.5 text-xs font-bold text-white">
+            View Live
+          </a>
+        </div>
       </div>
 
       <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
