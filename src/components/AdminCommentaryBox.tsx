@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { collection, doc, onSnapshot, updateDoc, arrayUnion } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+
+type CustomComm = { id: number; time: string; tag: string; text: string };
+type Match = { id: string; teamA: string; teamB: string; status?: string; customCommentary?: CustomComm[] };
+
+const ONE_TAP_UPDATES = [
+  { label: "Toss Update", tag: "Toss", text: "Toss is about to take place shortly." },
+  { label: "Drinks Break", tag: "Drinks", text: "Players are taking a short drinks break." },
+  { label: "Rain Stops Play", tag: "Rain", text: "Rain stops play! Covers are coming on the ground." },
+  { label: "Play Resumes", tag: "Live", text: "Good news! Play is about to resume." },
+  { label: "Innings Break", tag: "Break", text: "Innings break. Second innings will start shortly." },
+  { label: "Match Delayed", tag: "Delay", text: "Match start is slightly delayed. Stay tuned." },
+];
+
+export default function AdminCommentaryBox() {
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [tag, setTag] = useState("Live Update");
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Match[];
+      setMatches(list);
+      if (!selectedId && list.length > 0) {
+        const live = list.find((m) => m.status === "Live") || list[0];
+        setSelectedId(live.id);
+      }
+    });
+    return () => unsub();
+  }, [selectedId]);
+
+  const currentMatch = matches.find((m) => m.id === selectedId);
+
+  async function saveEntry(entryTag: string, entryText: string) {
+    if (!selectedId || !entryText.trim()) return;
+    setSaving(true);
+    try {
+      const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      await updateDoc(doc(db, "publicMatches", selectedId), {
+        customCommentary: arrayUnion({
+          id: Date.now(),
+          time,
+          tag: entryTag.trim() || "Update",
+          text: entryText.trim(),
+        }),
+      });
+    } catch (err) {
+      console.error(err);
+      alert("Commentary post nahi ho saki.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function postCommentary(e: React.FormEvent) {
+    e.preventDefault();
+    await saveEntry(tag, text);
+    setText("");
+  }
+
+  async function deleteCommentary(id: number) {
+    if (!currentMatch) return;
+    const updated = (currentMatch.customCommentary || []).filter((c) => c.id !== id);
+    await updateDoc(doc(db, "publicMatches", currentMatch.id), { customCommentary: updated });
+  }
+
+  return (
+    <section className="mx-auto mt-6 max-w-4xl rounded-2xl border border-green-200 bg-white p-4 text-[#222] shadow-sm">
+      <div className="mb-3 flex items-center justify-between border-b border-green-100 pb-2">
+        <h2 className="text-base font-black text-[#009270]">🎙️ Live Commentary Box</h2>
+        <a href="/live-score" target="_blank" className="rounded-lg bg-[#009270] px-3 py-1 text-xs font-bold text-white">
+          View Live
+        </a>
+      </div>
+
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+        One-Tap Instant Post
+      </p>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {ONE_TAP_UPDATES.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            disabled={saving || !selectedId}
+            onClick={() => saveEntry(item.tag, item.text)}
+            className="rounded-full border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-bold text-[#009270] hover:bg-[#009270] hover:text-white disabled:opacity-50"
+          >
+            ⚡ {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mb-3 grid gap-2 sm:grid-cols-2">
+        <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)}
+          className="w-full rounded-lg border border-gray-300 bg-white p-2 text-sm font-semibold">
+          {matches.map((m) => (
+            <option key={m.id} value={m.id}>{m.teamA} vs {m.teamB} ({m.status || "Upcoming"})</option>
+          ))}
+        </select>
+        <input type="text" value={tag} onChange={(e) => setTag(e.target.value)}
+          placeholder="Tag (e.g. Rain, Toss, 4.2 Over)" className="w-full rounded-lg border border-gray-300 p-2 text-sm" />
+      </div>
+
+      <form onSubmit={postCommentary} className="flex flex-col gap-2 sm:flex-row">
+        <input type="text" value={text} onChange={(e) => setText(e.target.value)}
+          placeholder="Ya apna custom message likhein..." className="flex-1 rounded-lg border border-gray-300 p-2.5 text-sm" required />
+        <button type="submit" disabled={saving}
+          className="rounded-lg bg-[#009270] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#007a5e] disabled:opacity-50">
+          {saving ? "Posting..." : "Post"}
+        </button>
+      </form>
+
+      {currentMatch?.customCommentary && currentMatch.customCommentary.length > 0 && (
+        <div className="mt-4 max-h-48 space-y-2 overflow-y-auto border-t pt-3">
+          {[...currentMatch.customCommentary].reverse().map((c) => (
+            <div key={c.id} className="flex items-start justify-between gap-2 rounded-lg bg-gray-50 p-2.5 text-xs">
+              <div><span className="font-bold text-gray-900">{c.time} ({c.tag}): </span><span className="text-gray-700">{c.text}</span></div>
+              <button type="button" onClick={() => deleteCommentary(c.id)} className="shrink-0 font-bold text-red-600 hover:underline">Delete</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

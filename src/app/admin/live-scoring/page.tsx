@@ -1,6 +1,8 @@
 "use client";
 
 
+
+import AdminCommentaryBox from "@/components/AdminCommentaryBox";
 import { checkPlayerMilestones } from "@/lib/player-milestones";import { sendCricketAlert } from "@/lib/cricket-alerts";
 
 import { publishMatch, removePublicMatch } from "@/lib/publicMatches";
@@ -1102,6 +1104,8 @@ export default function LiveScoringPage() {
           </p>
         )}
       </section>
+    
+      <AdminCommentaryBox />
     </main>
   );
 }
