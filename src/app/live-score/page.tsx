@@ -49,6 +49,7 @@ type Match = {
   winner?: string;
   result?: string;
   scoreHistory?: BallRecord[];
+  playerOfMatch?: string;
 };
 
 type FilterType = "All" | "Live" | "Upcoming" | "Completed";
@@ -659,7 +660,17 @@ export default function PublicLiveScore() {
                         </section>
                       )}
 
-                      {m.result && (
+                      {m.playerOfMatch && (
+  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+    <p className="text-xs font-bold uppercase tracking-wide text-amber-700">
+      Player of the Match
+    </p>
+    <p className="mt-1 text-lg font-black text-slate-900">
+      🏆 {m.playerOfMatch}
+    </p>
+  </div>
+)}
+{m.result && (
                         <div className="mt-3 rounded-xl border border-yellow-200 bg-yellow-50 p-3 text-center">
                           <p className="text-sm font-black text-green-900">
                             {m.result}
