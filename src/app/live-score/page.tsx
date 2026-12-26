@@ -12,6 +12,23 @@ type InningsScore = {
   battingTeam?: string;
 };
 
+type BallRecord = {
+  innings?: number;
+  label?: string;
+  striker?: string;
+  bowler?: string;
+  batterRuns?: number;
+  extraRuns?: number;
+  extraType?: string;
+  extrasType?: string;
+  runs?: number;
+  legal?: boolean;
+  wicket?: boolean;
+  wicketType?: string;
+  dismissedPlayer?: string;
+  bowlerWicket?: boolean;
+};
+
 type Match = {
   id: string;
   teamA: string;
@@ -31,6 +48,7 @@ type Match = {
   currentBattingTeam?: string;
   winner?: string;
   result?: string;
+  scoreHistory?: BallRecord[];
 };
 
 type FilterType = "All" | "Live" | "Upcoming" | "Completed";
@@ -214,6 +232,69 @@ export default function PublicLiveScore() {
             const firstInnings = m.inningsScores?.["1"];
             const secondInnings = m.inningsScores?.["2"];
 
+            const history = (m.scoreHistory || []).filter(
+              (ball) => (ball.innings || 1) === innings
+            );
+
+            const battingStats: Record<string, {
+              runs: number; balls: number; fours: number; sixes: number; out: boolean;
+            }> = {};
+
+            const bowlingStats: Record<string, {
+              balls: number; runs: number; wickets: number;
+            }> = {};
+
+            const fallOfWickets: {
+              score: number; over: string; player: string; type: string;
+            }[] = [];
+
+            let runningScore = 0;
+            let runningBalls = 0;
+
+            history.forEach((ball) => {
+              const batter = ball.striker || "Unknown";
+              const bowlerName = ball.bowler || "Unknown";
+              const batterRuns = Number(ball.batterRuns || 0);
+              const extraRuns = Number(ball.extraRuns || 0);
+              const extraType = String(ball.extraType || ball.extrasType || "").toLowerCase();
+              const isWide = extraType.includes("wide");
+              const isBye = extraType.includes("bye") || extraType.includes("leg");
+
+              if (!battingStats[batter]) {
+                battingStats[batter] = { runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
+              }
+
+              battingStats[batter].runs += batterRuns;
+              if (!isWide) battingStats[batter].balls += 1;
+              if (batterRuns === 4) battingStats[batter].fours += 1;
+              if (batterRuns === 6) battingStats[batter].sixes += 1;
+
+              if (!bowlingStats[bowlerName]) {
+                bowlingStats[bowlerName] = { balls: 0, runs: 0, wickets: 0 };
+              }
+
+              if (ball.legal) bowlingStats[bowlerName].balls += 1;
+              if (!isBye) bowlingStats[bowlerName].runs += Number(ball.runs || 0) + extraRuns;
+              if (ball.bowlerWicket) bowlingStats[bowlerName].wickets += 1;
+
+              runningScore += Number(ball.runs || 0) + extraRuns;
+              if (ball.legal) runningBalls += 1;
+
+              if (ball.wicket) {
+                const dismissed = ball.dismissedPlayer || batter;
+                if (battingStats[dismissed]) battingStats[dismissed].out = true;
+                fallOfWickets.push({
+                  score: runningScore,
+                  over: oversText(runningBalls),
+                  player: dismissed,
+                  type: ball.wicketType || "Wicket",
+                });
+              }
+            });
+
+            const battingRows = Object.entries(battingStats);
+            const bowlingRows = Object.entries(bowlingStats);
+
             const target =
               innings === 2 && firstInnings
                 ? (firstInnings.runs || 0) + 1
@@ -393,6 +474,99 @@ export default function PublicLiveScore() {
                           </div>
                         )}
                       </div>
+
+                      {history.length > 0 && (
+                        <section className="mt-4 space-y-4">
+                          <div className="overflow-hidden rounded-xl border border-green-200">
+                            <div className="bg-green-800 px-4 py-3 text-sm font-black text-white">
+                              BATTING SCORECARD
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full min-w-[470px] text-left text-sm">
+                                <thead className="bg-green-50 text-xs text-green-900">
+                                  <tr>
+                                    <th className="p-3">Batter</th>
+                                    <th className="p-3 text-center">R</th>
+                                    <th className="p-3 text-center">B</th>
+                                    <th className="p-3 text-center">4s</th>
+                                    <th className="p-3 text-center">6s</th>
+                                    <th className="p-3 text-center">SR</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {battingRows.map(([name, stat]) => (
+                                    <tr key={name} className="border-t border-green-100">
+                                      <td className="p-3 font-bold text-green-900">
+                                        {name}
+                                        <span className="block text-xs font-normal text-gray-500">
+                                          {stat.out ? "Out" : "Not out"}
+                                        </span>
+                                      </td>
+                                      <td className="p-3 text-center font-black">{stat.runs}</td>
+                                      <td className="p-3 text-center">{stat.balls}</td>
+                                      <td className="p-3 text-center">{stat.fours}</td>
+                                      <td className="p-3 text-center">{stat.sixes}</td>
+                                      <td className="p-3 text-center">
+                                        {stat.balls ? ((stat.runs * 100) / stat.balls).toFixed(1) : "0.0"}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+
+                          <div className="overflow-hidden rounded-xl border border-green-200">
+                            <div className="bg-green-800 px-4 py-3 text-sm font-black text-white">
+                              BOWLING SCORECARD
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full min-w-[400px] text-left text-sm">
+                                <thead className="bg-green-50 text-xs text-green-900">
+                                  <tr>
+                                    <th className="p-3">Bowler</th>
+                                    <th className="p-3 text-center">O</th>
+                                    <th className="p-3 text-center">R</th>
+                                    <th className="p-3 text-center">W</th>
+                                    <th className="p-3 text-center">Economy</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {bowlingRows.map(([name, stat]) => (
+                                    <tr key={name} className="border-t border-green-100">
+                                      <td className="p-3 font-bold text-green-900">{name}</td>
+                                      <td className="p-3 text-center">{oversText(stat.balls)}</td>
+                                      <td className="p-3 text-center">{stat.runs}</td>
+                                      <td className="p-3 text-center font-black">{stat.wickets}</td>
+                                      <td className="p-3 text-center">
+                                        {stat.balls ? ((stat.runs * 6) / stat.balls).toFixed(2) : "0.00"}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+
+                          {fallOfWickets.length > 0 && (
+                            <div className="rounded-xl border border-green-200 bg-white p-4">
+                              <h3 className="mb-3 font-black text-green-900">
+                                FALL OF WICKETS
+                              </h3>
+                              <div className="space-y-2">
+                                {fallOfWickets.map((item, index) => (
+                                  <div key={`${item.player}-${index}`} className="flex flex-wrap justify-between gap-2 border-b border-green-50 pb-2 text-sm">
+                                    <span className="font-semibold">{index + 1}. {item.player} ({item.type})</span>
+                                    <span className="font-bold text-green-800">
+                                      {item.score} runs · {item.over} overs
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </section>
+                      )}
 
                       {m.result && (
                         <div className="mt-3 rounded-xl border border-yellow-200 bg-yellow-50 p-3 text-center">
