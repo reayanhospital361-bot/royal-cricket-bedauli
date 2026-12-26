@@ -1,1111 +1,900 @@
 "use client";
 
-
-
+import { useEffect, useMemo, useState } from "react";
+import { collection, doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import AdminCommentaryBox from "@/components/AdminCommentaryBox";
-import { checkPlayerMilestones } from "@/lib/player-milestones";import { sendCricketAlert } from "@/lib/cricket-alerts";
 
-import { publishMatch, removePublicMatch } from "@/lib/publicMatches";
-
-import { useEffect, useState } from "react";
-import { auth, db } from "@/lib/firebase";
-import { onAuthStateChanged } from "firebase/auth";
-import {
-  collection,
-  getDocs,
-  query,
-  orderBy,
-  updateDoc,
-  doc,
-  arrayUnion,
-  serverTimestamp,
-} from "firebase/firestore";
-import { useRouter } from "next/navigation";
-
-type Score = {
-  runs: number;
-  wickets: number;
-  balls: number;
-  innings: number;
-  inningsComplete?: boolean;
+type BallRecord = {
+  id?: number;
+  innings?: number;
+  over?: string;
+  striker?: string;
+  nonStriker?: string;
+  bowler?: string;
+  runs?: number;
+  batterRuns?: number;
+  extraRuns?: number;
+  extraType?: string;
+  extrasType?: string;
+  wicket?: boolean;
+  bowlerWicket?: boolean;
+  wicketType?: string;
+  fielder?: string;
+  outBatter?: string;
+  legal?: boolean;
+  timestamp?: number;
 };
 
-type Match = {
+type MatchDoc = {
   id: string;
   teamA: string;
   teamB: string;
-  teamAPlayers: string[];
-  teamBPlayers: string[];
-  status: string;
-  playerOfMatch?: string;
+  status?: string;
   overs?: number;
-  liveScore?: Score;
-  livePlayers?: {
-    striker: string;
-    nonStriker: string;
-    bowler: string;
+  totalOvers?: number;
+  innings?: number;
+  battingTeam?: string;
+  bowlingTeam?: string;
+  target?: number;
+  result?: string;
+  liveScore?: {
+    runs?: number;
+    wickets?: number;
+    balls?: number;
+    overs?: string;
+    striker?: string;
+    nonStriker?: string;
+    bowler?: string;
+    battingTeam?: string;
+    innings?: number;
+    target?: number;
   };
-  scoreHistory?: any[];
-  currentBattingTeam?: string;
-  inningsScores?: Record<string, {
-    runs: number;
-    wickets: number;
-    balls: number;
-    innings: number;
-    inningsComplete?: boolean;
-    battingTeam: string;
-  }>;
+  firstInnings?: {
+    team?: string;
+    runs?: number;
+    wickets?: number;
+    balls?: number;
+    overs?: string;
+  };
+  scoreHistory?: BallRecord[];
 };
 
-const wicketTypes = [
-  "Bowled",
-  "Caught",
-  "LBW",
-  "Stumped",
-  "Run Out",
-  "Hit Wicket",
-  "Obstructing the Field",
-  "Hit the Ball Twice",
-];
+const WICKET_TYPES = ["Bowled", "Caught", "LBW", "Run Out", "Stumped", "Hit Wicket"];
+const EXTRA_TYPES = ["Wide", "No Ball", "Bye", "Leg Bye"] as const;
 
-export default function LiveScoringPage() {
-  const router = useRouter();
+function formatOvers(balls: number) {
+  return `${Math.floor(balls / 6)}.${balls % 6}`;
+}
 
-  const [matches, setMatches] = useState<Match[]>([]);
+function calcInningsTotals(history: BallRecord[], inningsNum: number) {
+  const list = history.filter((b) => (b.innings || 1) === inningsNum);
+  let runs = 0;
+  let wickets = 0;
+  let balls = 0;
+  for (const b of list) {
+    const ballTotal =
+      typeof b.runs === "number"
+        ? b.runs
+        : Number(b.batterRuns || 0) + Number(b.extraRuns || 0);
+    runs += ballTotal;
+    if (b.wicket) wickets += 1;
+    if (b.legal !== false) balls += 1;
+  }
+  return { runs, wickets, balls };
+}
+
+function ballBadgeText(b: BallRecord) {
+  const ex = (b.extraType || b.extrasType || "").toLowerCase();
+  if (b.wicket) return "W";
+  if (ex.includes("wide")) return b.runs && b.runs > 1 ? `WD+${b.runs - 1}` : "WD";
+  if (ex.includes("no")) return b.batterRuns ? `NB+${b.batterRuns}` : "NB";
+  if (ex.includes("leg")) return `LB${b.extraRuns || b.runs || 0}`;
+  if (ex.includes("bye")) return `B${b.extraRuns || b.runs || 0}`;
+  return String(b.batterRuns ?? b.runs ?? 0);
+}
+
+function ballBadgeClass(b: BallRecord) {
+  const ex = (b.extraType || b.extrasType || "").toLowerCase();
+  if (b.wicket) return "bg-red-600 text-white border-red-400";
+  if (ex.includes("wide") || ex.includes("no")) return "bg-amber-500 text-slate-950 border-amber-300";
+  if ((b.batterRuns ?? b.runs) === 6) return "bg-yellow-400 text-slate-950 border-yellow-200";
+  if ((b.batterRuns ?? b.runs) === 4) return "bg-blue-600 text-white border-blue-400";
+  if ((b.runs ?? 0) === 0) return "bg-slate-700 text-slate-200 border-slate-600";
+  return "bg-emerald-600 text-white border-emerald-400";
+}
+
+export default function LiveScoringAdminPage() {
+  const [matches, setMatches] = useState<MatchDoc[]>([]);
   const [selectedId, setSelectedId] = useState("");
-  const [battingTeam, setBattingTeam] = useState("A");
   const [striker, setStriker] = useState("");
   const [nonStriker, setNonStriker] = useState("");
   const [bowler, setBowler] = useState("");
-  const [score, setScore] = useState<Score>({
-    runs: 0,
-    wickets: 0,
-    balls: 0,
-    innings: 1,
-  });
-
-  const [wicketType, setWicketType] = useState("Bowled");
-  const [dismissedPlayer, setDismissedPlayer] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [totalOvers, setTotalOvers] = useState(12);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [showSetupModal, setShowSetupModal] = useState(false);
-  const [showResetModal, setShowResetModal] = useState(false);
-  const [editOvers, setEditOvers] = useState("10");
-  const [showFullScorecard, setShowFullScorecard] = useState(false);
-  const [scorecardInnings, setScorecardInnings] = useState(1);
-  const [toast, setToast] = useState("");
-  const [playerOfMatch, setPlayerOfMatch] = useState("");
+
+  const [activeExtra, setActiveExtra] = useState<(typeof EXTRA_TYPES)[number] | null>(null);
+  const [wicketModalOpen, setWicketModalOpen] = useState(false);
+  const [wicketType, setWicketType] = useState("Caught");
+  const [fielder, setFielder] = useState("");
+  const [outWho, setOutWho] = useState<"striker" | "nonStriker">("striker");
+  const [wicketRuns, setWicketRuns] = useState(0);
+  const [newBatter, setNewBatter] = useState("");
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        router.replace("/admin");
-        return;
-      }
-
-      try {
-        const q = query(
-          collection(db, "matches"),
-          orderBy("createdAt", "desc")
-        );
-        const snapshot = await getDocs(q);
-        const data = snapshot.docs.map((item) => ({
-          id: item.id,
-          ...item.data(),
-        })) as Match[];
-        setMatches(data);
-      } catch (error) {
-        console.error(error);
-        setMessage("Matches load nahi hue. Firebase Rules check karein.");
-      } finally {
-        setLoading(false);
+    const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as MatchDoc[];
+      setMatches(list);
+      if (!selectedId && list.length > 0) {
+        const live = list.find((m) => m.status === "Live") || list[0];
+        setSelectedId(live.id);
       }
     });
+    return () => unsub();
+  }, [selectedId]);
 
-    return () => unsubscribe();
-  }, [router]);
-
-  const selectedMatch = matches.find((m) => m.id === selectedId);
-
-  const battingPlayers = selectedMatch
-    ? battingTeam === "A"
-      ? selectedMatch.teamAPlayers || []
-      : selectedMatch.teamBPlayers || []
-    : [];
-
-  const bowlingPlayers = selectedMatch
-    ? battingTeam === "A"
-      ? selectedMatch.teamBPlayers || []
-      : selectedMatch.teamAPlayers || []
-    : [];
-
-  const history = selectedMatch?.scoreHistory || [];
-
-  const currentInningsHistory = history.filter(
-    (item) => item.innings === score.innings
+  const match = useMemo(
+    () => matches.find((m) => m.id === selectedId) || null,
+    [matches, selectedId]
   );
 
-  const lastWicketIndex = currentInningsHistory
-    .map((item, index) => item.wicket ? index : -1)
-    .filter((index) => index >= 0)
-    .pop() ?? -1;
+  useEffect(() => {
+    if (!match) return;
+    setTotalOvers(match.totalOvers || match.overs || 12);
+    if (match.liveScore?.striker) setStriker(match.liveScore.striker);
+    if (match.liveScore?.nonStriker) setNonStriker(match.liveScore.nonStriker);
+    if (match.liveScore?.bowler) setBowler(match.liveScore.bowler);
+  }, [match?.id]);
 
-  const partnershipHistory = currentInningsHistory.slice(lastWicketIndex + 1);
+  const currentInnings = match?.innings || match?.liveScore?.innings || 1;
+  const battingTeam =
+    match?.battingTeam ||
+    match?.liveScore?.battingTeam ||
+    (currentInnings === 1 ? match?.teamA : match?.teamB) ||
+    "Team A";
+  const bowlingTeam =
+    match?.bowlingTeam ||
+    (battingTeam === match?.teamA ? match?.teamB : match?.teamA) ||
+    "Team B";
 
-  const currentPartnership = {
-    runs: partnershipHistory.reduce(
-      (sum, item) => sum + (Number(item.runs) || 0), 0
-    ),
-    balls: partnershipHistory.filter((item) => item.legal === true).length,
-  };
-
-  const dismissedPlayers = history
-    .filter((item) => item.innings === score.innings && item.wicket)
-    .map((item) => item.dismissedPlayer)
-    .filter(Boolean);
-
-  const availableBatters = battingPlayers.filter(
-    (player) =>
-      !dismissedPlayers.includes(player) &&
-      player !== striker &&
-      player !== nonStriker
+  const history = match?.scoreHistory || [];
+  const inningsBalls = useMemo(
+    () => history.filter((b) => (b.innings || 1) === currentInnings),
+    [history, currentInnings]
   );
 
-  function selectMatch(id: string) {
-    const match = matches.find((item) => item.id === id);
-    const restoredScore = match?.liveScore || {
-      runs: 0,
-      wickets: 0,
-      balls: 0,
-      innings: 1,
-      inningsComplete: false,
-    };
+  const totals = useMemo(
+    () => calcInningsTotals(history, currentInnings),
+    [history, currentInnings]
+  );
 
-    setSelectedId(id);
-    setPlayerOfMatch(match?.playerOfMatch || "");
-    setBattingTeam(
-      match?.currentBattingTeam ||
-      (restoredScore.innings === 2 ? "B" : "A")
-    );
-    setScore(restoredScore);
-    setStriker(match?.livePlayers?.striker || "");
-    setNonStriker(match?.livePlayers?.nonStriker || "");
-    setBowler(match?.livePlayers?.bowler || "");
-    setDismissedPlayer("");
-    setMessage("");
-  }
+  const crr = totals.balls > 0 ? ((totals.runs / totals.balls) * 6).toFixed(2) : "0.00";
+  const target = match?.target || match?.liveScore?.target || 0;
+  const ballsRemaining = Math.max(0, totalOvers * 6 - totals.balls);
+  const runsNeeded = target > 0 ? Math.max(0, target - totals.runs) : 0;
+  const rrr =
+    currentInnings === 2 && target > 0 && ballsRemaining > 0
+      ? ((runsNeeded / ballsRemaining) * 6).toFixed(2)
+      : "";
 
-  async function savePlayerOfMatch() {
-    if (!selectedId || !selectedMatch || !playerOfMatch) {
-      setMessage("Player select karein.");
-      return;
+  const lastInningsBall = inningsBalls[inningsBalls.length - 1];
+  const isFreeHit = Boolean(
+    lastInningsBall &&
+      (lastInningsBall.extraType || lastInningsBall.extrasType || "")
+        .toLowerCase()
+        .includes("no")
+  );
+
+  const thisOverBalls = useMemo(() => {
+    if (inningsBalls.length === 0) return [];
+    let legalCount = 0;
+    const oversGroups: BallRecord[][] = [[]];
+    for (const b of inningsBalls) {
+      oversGroups[oversGroups.length - 1].push(b);
+      if (b.legal !== false) {
+        legalCount += 1;
+        if (legalCount % 6 === 0) oversGroups.push([]);
+      }
     }
+    const lastGroup = oversGroups[oversGroups.length - 1];
+    return lastGroup.length > 0 ? lastGroup : oversGroups[oversGroups.length - 2] || [];
+  }, [inningsBalls]);
 
-    if (selectedMatch.status !== "Completed") {
-      setMessage("Match complete hone ke baad select karein.");
-      return;
+  const overJustEnded = totals.balls > 0 && totals.balls % 6 === 0 && lastInningsBall?.legal !== false;
+
+  const playerStats = useMemo(() => {
+    const batters: Record<string, { r: number; b: number; fours: number; sixes: number }> = {};
+    const bowlers: Record<string, { balls: number; r: number; w: number }> = {};
+
+    for (const ball of inningsBalls) {
+      const ex = (ball.extraType || ball.extrasType || "").toLowerCase();
+      if (ball.striker) {
+        if (!batters[ball.striker]) batters[ball.striker] = { r: 0, b: 0, fours: 0, sixes: 0 };
+        const br = Number(ball.batterRuns || 0);
+        batters[ball.striker].r += br;
+        if (!ex.includes("wide")) batters[ball.striker].b += 1;
+        if (br === 4) batters[ball.striker].fours += 1;
+        if (br === 6) batters[ball.striker].sixes += 1;
+      }
+      if (ball.bowler) {
+        if (!bowlers[ball.bowler]) bowlers[ball.bowler] = { balls: 0, r: 0, w: 0 };
+        if (ball.legal !== false) bowlers[ball.bowler].balls += 1;
+        if (!ex.includes("bye") && !ex.includes("leg")) {
+          bowlers[ball.bowler].r += Number(ball.runs || 0);
+        }
+        if (ball.bowlerWicket) bowlers[ball.bowler].w += 1;
+      }
     }
+    return { batters, bowlers };
+  }, [inningsBalls]);
+
+  const strikerStat = playerStats.batters[striker] || { r: 0, b: 0, fours: 0, sixes: 0 };
+  const nonStrikerStat = playerStats.batters[nonStriker] || { r: 0, b: 0, fours: 0, sixes: 0 };
+  const bowlerStat = playerStats.bowlers[bowler] || { balls: 0, r: 0, w: 0 };
+
+  async function recordBall(opts: {
+    batterRuns: number;
+    extraRuns: number;
+    extraType: string;
+    legal: boolean;
+    wicket?: boolean;
+    bowlerWicket?: boolean;
+    wicketType?: string;
+    fielder?: string;
+    outBatter?: string;
+    nextStriker?: string;
+    nextNonStriker?: string;
+  }) {
+    if (!match) return;
+    const activeStriker = striker.trim() || "Batter 1";
+    const activeNonStriker = nonStriker.trim() || "Batter 2";
+    const activeBowler = bowler.trim() || "Bowler";
 
     setSaving(true);
     try {
+      const nextBallsCount = totals.balls + (opts.legal ? 1 : 0);
+      const ballRecord: BallRecord = {
+        id: Date.now(),
+        innings: currentInnings,
+        over: formatOvers(nextBallsCount),
+        striker: activeStriker,
+        nonStriker: activeNonStriker,
+        bowler: activeBowler,
+        runs: opts.batterRuns + opts.extraRuns,
+        batterRuns: opts.batterRuns,
+        extraRuns: opts.extraRuns,
+        extraType: opts.extraType,
+        extrasType: opts.extraType,
+        wicket: Boolean(opts.wicket),
+        bowlerWicket: Boolean(opts.bowlerWicket),
+        wicketType: opts.wicketType || "",
+        fielder: opts.fielder || "",
+        outBatter: opts.outBatter || "",
+        legal: opts.legal,
+        timestamp: Date.now(),
+      };
 
+      const updatedHistory = [...history, ballRecord];
+      const nextTotals = calcInningsTotals(updatedHistory, currentInnings);
 
-      await updateDoc(doc(db, "matches", selectedId), {
-        playerOfMatch,
-        updatedAt: serverTimestamp(),
+      let updatedStriker = opts.nextStriker ?? activeStriker;
+      let updatedNonStriker = opts.nextNonStriker ?? activeNonStriker;
+
+      const runsForRotation =
+        opts.extraType === "Wide" || opts.extraType === "No Ball"
+          ? opts.batterRuns + Math.max(0, opts.extraRuns - 1)
+          : opts.batterRuns + opts.extraRuns;
+
+      if (!opts.wicket && runsForRotation % 2 === 1) {
+        [updatedStriker, updatedNonStriker] = [updatedNonStriker, updatedStriker];
+      }
+      if (opts.legal && nextTotals.balls % 6 === 0) {
+        [updatedStriker, updatedNonStriker] = [updatedNonStriker, updatedStriker];
+      }
+
+      setStriker(updatedStriker);
+      setNonStriker(updatedNonStriker);
+
+      await updateDoc(doc(db, "publicMatches", match.id), {
+        status: "Live",
+        innings: currentInnings,
+        battingTeam,
+        bowlingTeam,
+        overs: totalOvers,
+        totalOvers,
+        scoreHistory: updatedHistory,
+        liveScore: {
+          runs: nextTotals.runs,
+          wickets: nextTotals.wickets,
+          balls: nextTotals.balls,
+          overs: formatOvers(nextTotals.balls),
+          striker: updatedStriker,
+          nonStriker: updatedNonStriker,
+          bowler: activeBowler,
+          battingTeam,
+          innings: currentInnings,
+          target,
+        },
       });
-      await publishMatch(selectedId);
-
-      setMatches((previous) =>
-        previous.map((match) =>
-          match.id === selectedId ? { ...match, playerOfMatch } : match
-        )
-      );
-      setMessage("Player of the Match saved successfully!");
-    } catch (error) {
-      console.error(error);
-      setMessage("Player of the Match save nahi hua.");
+      setActiveExtra(null);
+    } catch (err) {
+      console.error(err);
+      alert("Ball save nahi ho saki.");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function undoLastBall() {
+    if (!match || history.length === 0) return;
+    if (!confirm("Last ball undo karni hai?")) return;
+    setSaving(true);
+    try {
+      const updatedHistory = history.slice(0, -1);
+      const nextTotals = calcInningsTotals(updatedHistory, currentInnings);
+      const prevBall = updatedHistory[updatedHistory.length - 1];
+      const prevStriker = prevBall?.striker || striker;
+      const prevNonStriker = prevBall?.nonStriker || nonStriker;
+      const prevBowler = prevBall?.bowler || bowler;
+
+      setStriker(prevStriker);
+      setNonStriker(prevNonStriker);
+      setBowler(prevBowler);
+
+      await updateDoc(doc(db, "publicMatches", match.id), {
+        scoreHistory: updatedHistory,
+        liveScore: {
+          runs: nextTotals.runs,
+          wickets: nextTotals.wickets,
+          balls: nextTotals.balls,
+          overs: formatOvers(nextTotals.balls),
+          striker: prevStriker,
+          nonStriker: prevNonStriker,
+          bowler: prevBowler,
+          battingTeam,
+          innings: currentInnings,
+          target,
+        },
+      });
+    } catch (err) {
+      console.error(err);
+      alert("Undo nahi ho saka.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function swapStrike() {
+    const s = striker;
+    setStriker(nonStriker);
+    setNonStriker(s);
+    if (match) {
+      updateDoc(doc(db, "publicMatches", match.id), {
+        "liveScore.striker": nonStriker,
+        "liveScore.nonStriker": s,
+      }).catch(() => {});
+    }
+  }
+
+  async function handleExtraSubmit(extraRunValue: number) {
+    if (!activeExtra) return;
+    if (activeExtra === "Wide") {
+      await recordBall({ batterRuns: 0, extraRuns: 1 + extraRunValue, extraType: "Wide", legal: false });
+    } else if (activeExtra === "No Ball") {
+      await recordBall({ batterRuns: extraRunValue, extraRuns: 1, extraType: "No Ball", legal: false });
+    } else if (activeExtra === "Bye") {
+      await recordBall({ batterRuns: 0, extraRuns: extraRunValue, extraType: "Bye", legal: true });
+    } else if (activeExtra === "Leg Bye") {
+      await recordBall({ batterRuns: 0, extraRuns: extraRunValue, extraType: "Leg Bye", legal: true });
+    }
+  }
+
+  async function handleWicketConfirm(e: React.FormEvent) {
+    e.preventDefault();
+    const outName = outWho === "striker" ? striker || "Batter 1" : nonStriker || "Batter 2";
+    const incoming = newBatter.trim() || "New Batter";
+    const isBowlerWkt = wicketType !== "Run Out";
+
+    await recordBall({
+      batterRuns: wicketType === "Run Out" ? wicketRuns : 0,
+      extraRuns: 0,
+      extraType: "",
+      legal: true,
+      wicket: true,
+      bowlerWicket: isBowlerWkt,
+      wicketType,
+      fielder: fielder.trim(),
+      outBatter: outName,
+      nextStriker: outWho === "striker" ? incoming : striker,
+      nextNonStriker: outWho === "nonStriker" ? incoming : nonStriker,
+    });
+
+    setWicketModalOpen(false);
+    setFielder("");
+    setNewBatter("");
+    setWicketRuns(0);
+    setOutWho("striker");
   }
 
   async function startSecondInnings() {
-    if (!selectedId || !selectedMatch || score.innings !== 1 || !score.inningsComplete) {
-      setMessage("Pehle First Innings complete karein.");
-      return;
-    }
-
+    if (!match) return;
+    if (!confirm("1st Innings khatam karke 2nd Innings start karni hai?")) return;
+    const newTarget = totals.runs + 1;
+    const nextBat = bowlingTeam;
+    const nextBowl = battingTeam;
     setSaving(true);
-    setMessage("");
-
-    const secondTeam = battingTeam === "A" ? "B" : "A";
-    const firstInningsSummary = {
-      ...score,
-      battingTeam,
-    };
-    const secondInningsScore: Score = {
-      runs: 0,
-      wickets: 0,
-      balls: 0,
-      innings: 2,
-      inningsComplete: false,
-    };
-
     try {
-      await updateDoc(doc(db, "matches", selectedId), {
-        inningsScores: {
-          ...(selectedMatch.inningsScores || {}),
-          "1": firstInningsSummary,
+      await updateDoc(doc(db, "publicMatches", match.id), {
+        innings: 2,
+        battingTeam: nextBat,
+        bowlingTeam: nextBowl,
+        target: newTarget,
+        firstInnings: {
+          team: battingTeam,
+          runs: totals.runs,
+          wickets: totals.wickets,
+          balls: totals.balls,
+          overs: formatOvers(totals.balls),
         },
-        liveScore: secondInningsScore,
-        currentBattingTeam: secondTeam,
-        livePlayers: {
+        liveScore: {
+          runs: 0,
+          wickets: 0,
+          balls: 0,
+          overs: "0.0",
           striker: "",
           nonStriker: "",
           bowler: "",
+          battingTeam: nextBat,
+          innings: 2,
+          target: newTarget,
         },
-        status: "Live",
-        updatedAt: serverTimestamp(),
       });
-      await publishMatch(selectedId);
-
-      setScore(secondInningsScore);
-      setBattingTeam(secondTeam);
       setStriker("");
       setNonStriker("");
       setBowler("");
-      setDismissedPlayer("");
-
-      setMatches((previous) =>
-        previous.map((match) =>
-          match.id === selectedId
-            ? {
-                ...match,
-                inningsScores: {
-                  ...(match.inningsScores || {}),
-                  "1": firstInningsSummary,
-                },
-                liveScore: secondInningsScore,
-                currentBattingTeam: secondTeam,
-                livePlayers: {
-                  striker: "",
-                  nonStriker: "",
-                  bowler: "",
-                },
-              }
-            : match
-        )
-      );
-
-      setMessage("Second Innings shuru! Naye players select karein.");
-    } catch (error) {
-      console.error(error);
-      setMessage("Second Innings start nahi hui. Firebase Rules check karein.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function savePlayers() {
-    if (!selectedId || !selectedMatch) {
-      setMessage("Pehle match select karein.");
-      return;
-    }
-    if (!striker || !nonStriker || !bowler) {
-      setMessage("Striker, Non-Striker aur Bowler select karein.");
-      return;
-    }
-    if (striker === nonStriker) {
-      setMessage("Dono batsman alag hone chahiye.");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await updateDoc(doc(db, "matches", selectedId), {
-        livePlayers: { striker, nonStriker, bowler },
-        currentBattingTeam: battingTeam,
-        updatedAt: serverTimestamp(),
-      });
-      await publishMatch(selectedId);
-      setMessage("Players successfully saved!");
-    } catch (error) {
-      console.error(error);
-      setMessage("Players save nahi hue.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function addDelivery(
-    label: string,
-    batterRuns: number,
-    extraRuns: number,
-    legal: boolean,
-    extraType = "",
-    isWicket = false
-  ) {
-    if (!selectedId || !selectedMatch) {
-      setMessage("Pehle match select karein.");
-      return;
-    }
-    if (!striker || !nonStriker || !bowler) {
-      setMessage("Pehle dono batsman aur bowler select karein.");
-      return;
-    }
-    if (saving) return;
-
-    const maxOvers = selectedMatch.overs || 10;
-    if (score.inningsComplete || score.balls >= maxOvers * 6) {
-      setMessage("Innings complete! Overs limit khatam ho gayi.");
-      return;
-    }
-    if (score.wickets >= 10) {
-      setMessage("All out! Innings complete.");
-      return;
-    }
-
-    if (isWicket && !dismissedPlayer) {
-      setMessage("Out hone wale batsman ko select karein.");
-      return;
-    }
-    if (isWicket && !wicketType) {
-      setMessage("Wicket type select karein.");
-      return;
-    }
-
-    setSaving(true);
-    setMessage("");
-
-    try {
-      const totalRuns = batterRuns + extraRuns;
-      const nextBalls = score.balls + (legal ? 1 : 0);
-      const nextWickets = score.wickets + (isWicket ? 1 : 0);
-
-      const target = selectedMatch?.inningsScores?.["1"]?.runs;
-      const reachedTarget =
-        score.innings === 2 &&
-        typeof target === "number" &&
-        score.runs + totalRuns >= target + 1;
-
-      const nextScore: Score = {
-        ...score,
-        runs: score.runs + totalRuns,
-        wickets: nextWickets,
-        balls: nextBalls,
-        inningsComplete:
-          nextWickets >= 10 ||
-          nextBalls >= maxOvers * 6 ||
-          reachedTarget,
-      };
-      const firstInningsSummary = selectedMatch?.inningsScores?.["1"];
-      const matchCompleted = score.innings === 2 && nextScore.inningsComplete;
-      const firstRuns = firstInningsSummary?.runs ?? 0;
-      const firstTeam = firstInningsSummary?.battingTeam || (battingTeam === "A" ? "B" : "A");
-      const winnerTeam = !matchCompleted
-        ? ""
-        : nextScore.runs > firstRuns
-          ? battingTeam
-          : nextScore.runs < firstRuns
-            ? firstTeam
-            : "";
-      const winnerName = winnerTeam === "A"
-        ? selectedMatch?.teamA || "Team A"
-        : winnerTeam === "B"
-          ? selectedMatch?.teamB || "Team B"
-          : "";
-      const resultText = !matchCompleted
-        ? ""
-        : winnerTeam
-          ? winnerTeam === battingTeam
-            ? `${winnerName} won by ${Math.max(1, 10 - nextScore.wickets)} wickets`
-            : `${winnerName} won by ${firstRuns - nextScore.runs} runs`
-          : "Match tied";
-
-
-      let nextStriker = striker;
-      let nextNonStriker = nonStriker;
-
-      // Odd completed runs change ends.
-      if ((batterRuns + (extraType === "Bye" || extraType === "Leg Bye" ? extraRuns : 0)) % 2 === 1) {
-        const old = nextStriker;
-        nextStriker = nextNonStriker;
-        nextNonStriker = old;
+  async function finishMatch() {
+    if (!match) return;
+    let defaultRes = "";
+    if (currentInnings === 2 && target > 0) {
+      if (totals.runs >= target) {
+        defaultRes = `${battingTeam} won by ${Math.max(1, 10 - totals.wickets)} wickets`;
+      } else if (totals.runs === target - 1) {
+        defaultRes = "Match Tied";
+      } else {
+        defaultRes = `${bowlingTeam} won by ${target - 1 - totals.runs} runs`;
       }
-
-      // Change ends after a completed over.
-      if (legal && nextBalls > 0 && nextBalls % 6 === 0) {
-        const old = nextStriker;
-        nextStriker = nextNonStriker;
-        nextNonStriker = old;
-      }
-
-      // The dismissed batter's position becomes empty until replacement is selected.
-      if (isWicket) {
-        if (dismissedPlayer === striker) nextStriker = "";
-        if (dismissedPlayer === nonStriker) nextNonStriker = "";
-      }
-
-      const bowlerWicket =
-        isWicket &&
-        !["Run Out", "Obstructing the Field", "Hit the Ball Twice"].includes(wicketType);
-
-      const record = {
-        label,
-        innings: score.innings,
-        battingTeam,
-        striker,
-        nonStriker,
-        bowler,
-        batterRuns,
-        extraRuns,
-        extrasType: extraType,
-        runs: totalRuns,
-        legal,
-        wicket: isWicket,
-        wicketType: isWicket ? wicketType : "",
-        dismissedPlayer: isWicket ? dismissedPlayer : "",
-        bowlerWicket,
-        nextStriker,
-        nextNonStriker,
-        previousScore: { ...score },
-        previousPlayers: { striker, nonStriker, bowler },
-        previousStatus: selectedMatch.status || "Live",
-        recordedAt: new Date().toISOString(),
-      };
-
-      const allMatchRecords = [
-        ...(selectedMatch.scoreHistory || []),
-        record,
-      ];
-
-      const playerPerformance: Record<string, { runs: number; wickets: number }> = {};
-
-      allMatchRecords.forEach((item: any) => {
-        const batter = item.striker;
-        const bowler = item.bowler;
-
-        if (batter) {
-          playerPerformance[batter] ||= { runs: 0, wickets: 0 };
-          playerPerformance[batter].runs += Number(item.batterRuns) || 0;
-        }
-
-        if (bowler && item.bowlerWicket === true) {
-          playerPerformance[bowler] ||= { runs: 0, wickets: 0 };
-          playerPerformance[bowler].wickets += 1;
-        }
-      });
-
-      const autoPlayerOfMatch = Object.entries(playerPerformance)
-        .map(([name, stats]) => ({
-          name,
-          points: stats.runs + stats.wickets * 20,
-        }))
-        .sort((a, b) => b.points - a.points)[0]?.name || "";
-
-      await updateDoc(doc(db, "matches", selectedId), {
-        liveScore: nextScore,
-        currentBattingTeam: battingTeam,
-        livePlayers: {
-          striker: nextStriker,
-          nonStriker: nextNonStriker,
-          bowler,
-        },
-        scoreHistory: arrayUnion(record),
-        updatedAt: serverTimestamp(),
-        ...(matchCompleted
-          ? {
-              inningsScores: {
-                ...(selectedMatch?.inningsScores || {}),
-                "2": { ...nextScore, battingTeam },
-              },
-              winnerTeam,
-              playerOfMatch: autoPlayerOfMatch,
-              winner: winnerName,
-              result: resultText,
-              status: "Completed",
-            }
-          : { status: "Live" }),
-      });
-      await publishMatch(selectedId);
-
-    const inningsHistory = (selectedMatch.scoreHistory || []).filter(
-      (item: any) => item.innings === score.innings
-    );
-
-    const previousBatterRuns = inningsHistory
-      .filter((item: any) => item.striker === striker)
-      .reduce((sum: number, item: any) => sum + (Number(item.batterRuns) || 0), 0);
-
-    const previousBowlerWickets = inningsHistory
-      .filter((item: any) => item.bowler === bowler && item.bowlerWicket === true)
-      .length;
-
-    void checkPlayerMilestones({
-      batterName: striker,
-      bowlerName: bowler,
-      previousRuns: previousBatterRuns,
-      currentRuns: previousBatterRuns + batterRuns,
-      previousWickets: previousBowlerWickets,
-      currentWickets: previousBowlerWickets + (bowlerWicket ? 1 : 0),
-      matchName: `${selectedMatch.teamA} vs ${selectedMatch.teamB}`,
-    }).catch(console.error);
-
-
-      setScore(nextScore);
-      setMatches((previous) =>
-        previous.map((match) =>
-          match.id === selectedId
-            ? {
-                ...match,
-                liveScore: nextScore,
-                currentBattingTeam: battingTeam,
-                livePlayers: {
-                  striker: nextStriker,
-                  nonStriker: nextNonStriker,
-                  bowler,
-                },
-                scoreHistory: [...(match.scoreHistory || []), record],
-                ...(matchCompleted
-                  ? {
-                      inningsScores: {
-                        ...(match.inningsScores || {}),
-                        "2": { ...nextScore, battingTeam },
-                      },
-                      winnerTeam,
-                      winner: winnerName,
-                      result: resultText,
-                      status: "Completed",
-                    }
-                  : { status: "Live" }),
-              }
-            : match
-        )
-      );
-      setStriker(nextStriker);
-      setNonStriker(nextNonStriker);
-      setDismissedPlayer("");
-
-      setMessage(
-        matchCompleted
-          ? resultText
-          : nextScore.inningsComplete
-            ? "Innings complete! Score saved."
-            : isWicket
-              ? "Wicket saved! Ab naya batsman select karein."
-              : "Score saved successfully!"
-      );
-    } catch (error) {
-      console.error(error);
-      setMessage("Score save nahi hua. Firebase Rules check karein.");
-    } finally {
-      setSaving(false);
     }
-  }
-
-
-  function showToast(text: string) {
-    setToast(text);
-    window.setTimeout(() => setToast(""), 2800);
-  }
-
-  async function copyWhatsAppScore() {
-    if (!selectedMatch) return;
-
-    const battingName = battingTeam === "A"
-      ? selectedMatch.teamA
-      : selectedMatch.teamB;
-
-    const text = [
-      "🏏 ROYAL CRICKET BEDAULI",
-      `${selectedMatch.teamA} vs ${selectedMatch.teamB}`,
-      `Batting: ${battingName}`,
-      `Score: ${score.runs}/${score.wickets}`,
-      `Overs: ${Math.floor(score.balls / 6)}.${score.balls % 6}`,
-      `Run Rate: ${score.balls ? (score.runs * 6 / score.balls).toFixed(2) : "0.00"}`,
-      `Innings: ${score.innings}`,
-      score.innings === 2 && selectedMatch.inningsScores?.["1"]
-        ? `Target: ${(selectedMatch.inningsScores["1"].runs || 0) + 1}`
-        : "",
-      "Royal Cricket Bedauli"
-    ].filter(Boolean).join("\n");
-
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast("Score copied! WhatsApp par share karein.");
-    } catch {
-      setMessage("Clipboard copy nahi hua. Browser permission check karein.");
-    }
-  }
-
-  async function undoLastDelivery() {
-    if (!selectedId || !selectedMatch || saving) return;
-
-    const rows = selectedMatch.scoreHistory || [];
-    const last = [...rows].reverse().find(
-      (item: any) => item.innings === score.innings
-    );
-
-    if (!last) {
-      showToast("Undo ke liye delivery available nahi hai.");
-      return;
-    }
-
-    if (!last.previousScore || !last.previousPlayers) {
-      showToast("Ye purani delivery hai. Iska safe Undo backup nahi hai.");
-      return;
-    }
-
-    const lastIndex = rows.lastIndexOf(last);
-    const updatedHistory = rows.filter((_: any, index: number) => index !== lastIndex);
-    const restoredScore = last.previousScore as Score;
-    const restoredPlayers = last.previousPlayers;
-
-    const updatedInnings = { ...(selectedMatch.inningsScores || {}) };
-    if (score.innings === 2) delete updatedInnings["2"];
-
+    const resText = prompt("Match Result likhein:", match.result || defaultRes);
+    if (resText === null) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, "matches", selectedId), {
-        liveScore: restoredScore,
-        livePlayers: restoredPlayers,
-        scoreHistory: updatedHistory,
-        inningsScores: updatedInnings,
-        status: last.previousStatus || "Live",
-        winner: "",
-        winnerTeam: "",
-        result: "",
-        updatedAt: serverTimestamp(),
+      await updateDoc(doc(db, "publicMatches", match.id), {
+        status: "Completed",
+        result: resText.trim(),
       });
-
-      await publishMatch(selectedId);
-
-      setScore(restoredScore);
-      setStriker(restoredPlayers.striker || "");
-      setNonStriker(restoredPlayers.nonStriker || "");
-      setBowler(restoredPlayers.bowler || "");
-      setDismissedPlayer("");
-
-      setMatches((previous) => previous.map((match) =>
-        match.id === selectedId
-          ? {
-              ...match,
-              liveScore: restoredScore,
-              livePlayers: restoredPlayers,
-              scoreHistory: updatedHistory,
-              inningsScores: updatedInnings,
-              status: last.previousStatus || "Live",
-              winner: "",
-              winnerTeam: "",
-              result: "",
-            }
-          : match
-      ));
-
-      showToast("Last delivery Undo ho gayi.");
-    } catch (error) {
-      console.error(error);
-      setMessage("Undo save nahi hua.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function saveMatchSetup() {
-    if (!selectedId || !selectedMatch) return;
-
-    const oversValue = Number(editOvers);
-    if (!Number.isInteger(oversValue) || oversValue < 1 || oversValue > 50) {
-      showToast("Overs 1 se 50 ke beech select karein.");
-      return;
-    }
-
-    if (score.balls > oversValue * 6) {
-      showToast("Naye overs current balls se kam nahi ho sakte.");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await updateDoc(doc(db, "matches", selectedId), {
-        overs: oversValue,
-        updatedAt: serverTimestamp(),
-      });
-      await publishMatch(selectedId);
-
-      setMatches((previous) => previous.map((match) =>
-        match.id === selectedId ? { ...match, overs: oversValue } : match
-      ));
-
-      setShowSetupModal(false);
-      showToast("Match overs update ho gaye.");
-    } catch (error) {
-      console.error(error);
-      setMessage("Match setup update nahi hua.");
-    } finally {
-      setSaving(false);
-    }
+  async function updateMatchMeta(patch: Partial<MatchDoc>) {
+    if (!match) return;
+    await updateDoc(doc(db, "publicMatches", match.id), patch);
   }
-
-  async function resetMatchScore() {
-    if (!selectedId || !selectedMatch || saving) return;
-
-    const resetScore: Score = {
-      runs: 0,
-      wickets: 0,
-      balls: 0,
-      innings: 1,
-      inningsComplete: false,
-    };
-
-    const emptyPlayers = {
-      striker: "",
-      nonStriker: "",
-      bowler: "",
-    };
-
-    setSaving(true);
-    try {
-      await updateDoc(doc(db, "matches", selectedId), {
-        liveScore: resetScore,
-        livePlayers: emptyPlayers,
-        currentBattingTeam: "A",
-        scoreHistory: [],
-        inningsScores: {},
-        winner: "",
-        winnerTeam: "",
-        result: "",
-        status: "Upcoming",
-        updatedAt: serverTimestamp(),
-      });
-
-      await publishMatch(selectedId);
-
-      setScore(resetScore);
-      setBattingTeam("A");
-      setStriker("");
-      setNonStriker("");
-      setBowler("");
-      setDismissedPlayer("");
-      setShowResetModal(false);
-
-      setMatches((previous) => previous.map((match) =>
-        match.id === selectedId
-          ? {
-              ...match,
-              liveScore: resetScore,
-              livePlayers: emptyPlayers,
-              currentBattingTeam: "A",
-              scoreHistory: [],
-              inningsScores: {},
-              winner: "",
-              winnerTeam: "",
-              result: "",
-              status: "Upcoming",
-            }
-          : match
-      ));
-
-      showToast("Match score reset ho gaya.");
-    } catch (error) {
-      console.error(error);
-      setMessage("Match reset nahi hua.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-green-950 p-6 text-white">
-        Loading Live Scoring...
-      </main>
-    );
-  }
-
-  const overs = `${Math.floor(score.balls / 6)}.${score.balls % 6}`;
-  const target = selectedMatch?.inningsScores?.["1"]?.runs;
-  const targetToWin = typeof target === "number" ? target + 1 : null;
-  const runRate =
-    score.balls > 0
-      ? ((score.runs * 6) / score.balls).toFixed(2)
-      : "0.00";
-
-  const inningsExtras = history
-    .filter((item) => item.innings === score.innings)
-    .reduce((sum, item) => sum + (item.extraRuns || 0), 0);
 
   return (
-    <main className="min-h-screen bg-green-950 p-6 text-white">
-      <button
-        onClick={() => router.push("/admin/dashboard")}
-        className="mb-6 rounded-lg bg-[#e6f7ef] px-4 py-2"
-      >
-        ← Dashboard
-      </button>
-
-      <h1 className="mb-2 text-3xl font-black text-[#007a5e]">
-        ROYAL CRICKET BEDAULI
-      </h1>
-      <h2 className="mb-3 text-sm font-bold text-[#007a5e]">Live Cricket Scoring</h2>
-
-      <section className="mx-auto max-w-2xl space-y-4">
-        <label className="block">
-          Select Match
-          <select
-            value={selectedId}
-            onChange={(e) => selectMatch(e.target.value)}
-            className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
+    <main className="min-h-screen bg-slate-950 pb-14 text-white">
+      <header className="sticky top-0 z-30 border-b border-emerald-500/30 bg-gradient-to-r from-[#005a45] via-[#007a5e] to-[#0b2a5b] px-4 py-3 shadow-lg">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-300">
+              ROYAL CRICKET BEDAULI
+            </p>
+            <h1 className="text-base font-black tracking-tight text-white">
+              ⚡ Advanced Live Scoring Board
+            </h1>
+          </div>
+          <a
+            href="/live-score"
+            target="_blank"
+            className="rounded-lg bg-yellow-400 px-3 py-1.5 text-xs font-black text-slate-950 shadow hover:bg-yellow-300"
           >
-            <option value="">Select Match</option>
-            {matches.map((match) => (
-              <option key={match.id} value={match.id}>
-                {match.teamA} vs {match.teamB}
-              </option>
-            ))}
-          </select>
-        </label>
+            Live View ↗
+          </a>
+        </div>
+      </header>
 
-        {selectedMatch && (
-          <>
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
-              <p className="text-center text-sm text-[#009270]">
-                {selectedMatch.teamA} vs {selectedMatch.teamB}
-              </p>
-              <div className="my-3 text-center">
-                <div className="text-5xl font-black tracking-tight text-[#102a43]">
-                  {score.runs}/{score.wickets}
-                </div>
-                <p className="mt-2">
-                  Overs: {overs} / {selectedMatch.overs || 10} | Run Rate: {runRate}
-                </p>
-                <p className="text-sm text-slate-500">
-                  Innings {score.innings} | Extras: {inningsExtras}
-                </p>
-                {score.innings === 2 && targetToWin !== null && (
-                  <p className="mt-2 text-sm font-bold text-[#009270]">
-                    Target: {targetToWin} | Runs needed: {Math.max(0, targetToWin - score.runs)}
-                  </p>
-                )}
-                {score.inningsComplete && (
-                  <p className="mt-2 font-bold text-[#009270]">
-                    INNINGS COMPLETE
-                  </p>
-                )}
-                {score.inningsComplete && score.innings === 1 && (
-                  <button
-                    onClick={startSecondInnings}
-                    disabled={saving}
-                    className="mt-3 w-full rounded-2xl bg-[#ffd43b] p-3.5 font-black text-[#102a43] shadow-sm disabled:opacity-50"
-                  >
-                    {saving ? "Starting..." : "START 2ND INNINGS"}
-                  </button>
-                )}
-              </div>
-            </div>
+      <div className="mx-auto max-w-4xl space-y-4 px-3 pt-4">
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-3 shadow">
+          <div className="grid gap-2 sm:grid-cols-3">
+            <select
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-bold text-white sm:col-span-2"
+            >
+              {matches.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.teamA} vs {m.teamB} ({m.status || "Upcoming"})
+                </option>
+              ))}
+            </select>
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)] space-y-4">
-              <h3 className="text-lg font-bold text-[#007a5e]">Batting Team</h3>
-
+            <div className="flex items-center gap-2">
               <select
-                value={battingTeam}
-                onChange={(e) => {
-                  setBattingTeam(e.target.value);
-                  setStriker("");
-                  setNonStriker("");
-                  setBowler("");
-                }}
-                className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
+                value={match?.status || "Live"}
+                onChange={(e) => updateMatchMeta({ status: e.target.value })}
+                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs font-bold text-emerald-400"
               >
-                <option value="A">{selectedMatch.teamA}</option>
-                <option value="B">{selectedMatch.teamB}</option>
+                <option value="Live">🔴 Live</option>
+                <option value="Upcoming">🕒 Upcoming</option>
+                <option value="Completed">✅ Completed</option>
               </select>
 
-              <label className="block">
-                Striker
-                <select
-                  value={striker}
-                  onChange={(e) => setStriker(e.target.value)}
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
-                >
-                  <option value="">Select Striker</option>
-                  {battingPlayers
-                    .filter((p) => !dismissedPlayers.includes(p) && p !== nonStriker)
-                    .map((player) => (
-                      <option key={player} value={player}>{player}</option>
-                    ))}
-                </select>
-              </label>
-
-              <label className="block">
-                Non-Striker
-                <select
-                  value={nonStriker}
-                  onChange={(e) => setNonStriker(e.target.value)}
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
-                >
-                  <option value="">Select Non-Striker</option>
-                  {battingPlayers
-                    .filter((p) => !dismissedPlayers.includes(p) && p !== striker)
-                    .map((player) => (
-                      <option key={player} value={player}>{player}</option>
-                    ))}
-                </select>
-              </label>
-
-              <label className="block">
-                Bowler
-                <select
-                  value={bowler}
-                  onChange={(e) => setBowler(e.target.value)}
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100"
-                >
-                  <option value="">Select Bowler</option>
-                  {bowlingPlayers.map((player) => (
-                    <option key={player} value={player}>{player}</option>
-                  ))}
-                </select>
-              </label>
-
-              <button
-                onClick={savePlayers}
-                disabled={saving}
-                className="w-full rounded-2xl bg-[#ffd43b] p-3.5 font-black text-[#102a43] shadow-sm disabled:opacity-50"
-              >
-                Save Player Selection
-              </button>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={totalOvers}
+                onChange={(e) => {
+                  const v = Number(e.target.value) || 12;
+                  setTotalOvers(v);
+                  updateMatchMeta({ overs: v, totalOvers: v });
+                }}
+                title="Total Overs"
+                className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2 py-2 text-center text-xs font-bold text-yellow-300"
+              />
             </div>
+          </div>
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
-              {selectedMatch && (
-                <div className="mb-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                  <h3 className="mb-3 font-bold text-[#007a5e]">Player of the Match</h3>
-                  <select
-                    value={playerOfMatch}
-                    onChange={(e) => setPlayerOfMatch(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-slate-900"
-                  >
-                    <option value="">Select Player</option>
-                    {[...(selectedMatch.teamAPlayers || []), ...(selectedMatch.teamBPlayers || [])].map((player) => (
-                      <option key={player} value={player}>{player}</option>
-                    ))}
-                  </select>
-                  <button
-                    onClick={savePlayerOfMatch}
-                    disabled={saving || !playerOfMatch}
-                    className="mt-3 w-full rounded-xl bg-[#ffd43b] p-3 font-black text-[#102a43] disabled:opacity-50"
-                  >
-                    Save Player of the Match
-                  </button>
-                </div>
-              )}
+          {match && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-400">Batting:</span>
+                <button
+                  type="button"
+                  onClick={() => updateMatchMeta({ battingTeam: match.teamA, bowlingTeam: match.teamB })}
+                  className={`rounded-lg px-2.5 py-1 font-bold ${
+                    battingTeam === match.teamA ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"
+                  }`}
+                >
+                  {match.teamA}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateMatchMeta({ battingTeam: match.teamB, bowlingTeam: match.teamA })}
+                  className={`rounded-lg px-2.5 py-1 font-bold ${
+                    battingTeam === match.teamB ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"
+                  }`}
+                >
+                  {match.teamB}
+                </button>
+              </div>
+              <span className="rounded-full bg-blue-900/60 px-2.5 py-0.5 font-bold text-blue-200">
+                Innings {currentInnings}
+              </span>
+            </div>
+          )}
+        </section>
 
-              <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                <h3 className="font-bold text-[#007a5e]">Current Partnership</h3>
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-sm text-slate-600">
-                    {striker || "Batsman 1"} & {nonStriker || "Batsman 2"}
-                  </span>
-                  <strong className="text-xl text-slate-900">
-                    {currentPartnership.runs} ({currentPartnership.balls})
-                  </strong>
-                </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Runs (Balls) since the last wicket
+        {match && (
+          <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 p-4 shadow-xl">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                  {battingTeam} · Batting
                 </p>
+                <div className="mt-1 flex items-baseline gap-2.5">
+                  <span className="text-4xl font-black tracking-tight text-white">
+                    {totals.runs}/{totals.wickets}
+                  </span>
+                  <span className="text-lg font-bold text-slate-300">
+                    ({formatOvers(totals.balls)} / {totalOvers} ov)
+                  </span>
+                </div>
               </div>
 
-              <h3 className="mb-4 text-xl font-bold text-[#007a5e]">Runs</h3>
-              <div className="grid grid-cols-3 gap-3">
-                {[0, 1, 2, 3, 4, 5, 6].map((run) => (
-                  <button
-                    key={run}
-                    onClick={() => addDelivery(run === 0 ? "Dot Ball" : String(run), run, 0, true)}
-                    disabled={saving || score.inningsComplete}
-                    className="rounded-2xl border border-[#e7b928] bg-[#ffd43b] p-4 text-2xl font-black text-[#102a43] shadow-sm transition active:scale-95 disabled:opacity-50"
+              <div className="flex flex-col items-end text-right text-xs">
+                <span className="font-bold text-slate-300">
+                  CRR: <strong className="text-yellow-300">{crr}</strong>
+                </span>
+                {currentInnings === 2 && target > 0 && (
+                  <>
+                    <span className="mt-0.5 font-bold text-emerald-300">
+                      Target: {target} (Need {runsNeeded} in {ballsRemaining}b)
+                    </span>
+                    {rrr && <span className="font-bold text-amber-300">RRR: {rrr}</span>}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {isFreeHit && (
+              <div className="mt-3 rounded-lg bg-amber-400 px-3 py-1.5 text-center text-xs font-black uppercase tracking-wider text-slate-950 animate-pulse">
+                🔥 FREE HIT DELIVERY 🔥
+              </div>
+            )}
+
+            {overJustEnded && (
+              <div className="mt-3 rounded-lg border border-blue-400/40 bg-blue-900/40 px-3 py-1.5 text-center text-xs font-bold text-blue-200">
+                ✅ Over Complete! Naya Bowler select / enter karein.
+              </div>
+            )}
+
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800 pt-3">
+              <span className="mr-1 text-[11px] font-bold uppercase text-slate-400">This Over:</span>
+              {thisOverBalls.length === 0 ? (
+                <span className="text-xs text-slate-500">Waiting for first ball...</span>
+              ) : (
+                thisOverBalls.map((b, idx) => (
+                  <span
+                    key={b.id || idx}
+                    className={`flex h-7 min-w-[28px] items-center justify-center rounded-full border px-1.5 text-[11px] font-black ${ballBadgeClass(b)}`}
                   >
-                    {run}
+                    {ballBadgeText(b)}
+                  </span>
+                ))
+              )}
+            </div>
+          </section>
+        )}
+
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 shadow">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-black uppercase tracking-wider text-emerald-400">🏏 Crease & Bowler</h2>
+            <button
+              type="button"
+              onClick={swapStrike}
+              className="rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-2.5 py-1 text-xs font-bold text-emerald-300 hover:bg-emerald-900"
+            >
+              ⇄ Swap Strike
+            </button>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <div className="rounded-xl border border-emerald-500/50 bg-slate-950 p-2.5">
+              <div className="mb-1 flex items-center justify-between text-[11px]">
+                <span className="font-extrabold text-emerald-400">● STRIKER *</span>
+                <span className="font-bold text-yellow-300">{strikerStat.r} ({strikerStat.b})</span>
+              </div>
+              <input
+                type="text"
+                value={striker}
+                onChange={(e) => setStriker(e.target.value)}
+                placeholder="Striker name..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm font-bold text-white"
+              />
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+              <div className="mb-1 flex items-center justify-between text-[11px]">
+                <span className="font-bold text-slate-400">NON-STRIKER</span>
+                <span className="font-bold text-slate-300">{nonStrikerStat.r} ({nonStrikerStat.b})</span>
+              </div>
+              <input
+                type="text"
+                value={nonStriker}
+                onChange={(e) => setNonStriker(e.target.value)}
+                placeholder="Non-striker name..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm font-bold text-white"
+              />
+            </div>
+
+            <div className="rounded-xl border border-blue-500/40 bg-slate-950 p-2.5">
+              <div className="mb-1 flex items-center justify-between text-[11px]">
+                <span className="font-extrabold text-blue-400">⚾ BOWLER</span>
+                <span className="font-bold text-blue-200">{formatOvers(bowlerStat.balls)}-{bowlerStat.r}-{bowlerStat.w}</span>
+              </div>
+              <input
+                type="text"
+                value={bowler}
+                onChange={(e) => setBowler(e.target.value)}
+                placeholder="Bowler name..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm font-bold text-white"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 shadow">
+          <p className="mb-2.5 text-[11px] font-black uppercase tracking-wider text-slate-400">Runs (One-Tap)</p>
+          <div className="grid grid-cols-6 gap-2">
+            {[0, 1, 2, 3, 4, 6].map((r) => (
+              <button
+                key={r}
+                type="button"
+                disabled={saving || !match}
+                onClick={() => recordBall({ batterRuns: r, extraRuns: 0, extraType: "", legal: true })}
+                className={`flex h-14 items-center justify-center rounded-xl text-xl font-black shadow active:scale-95 disabled:opacity-50 ${
+                  r === 6
+                    ? "bg-yellow-400 text-slate-950 hover:bg-yellow-300"
+                    : r === 4
+                    ? "bg-blue-600 text-white hover:bg-blue-500"
+                    : r === 0
+                    ? "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                    : "bg-emerald-600 text-white hover:bg-emerald-500"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+
+          <p className="mb-2 mt-4 text-[11px] font-black uppercase tracking-wider text-slate-400">Extras & Wicket</p>
+          <div className="grid grid-cols-5 gap-2">
+            {EXTRA_TYPES.map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                disabled={saving || !match}
+                onClick={() => setActiveExtra(activeExtra === ex ? null : ex)}
+                className={`h-12 rounded-xl border text-xs font-black active:scale-95 ${
+                  activeExtra === ex
+                    ? "border-amber-300 bg-amber-400 text-slate-950"
+                    : "border-slate-700 bg-slate-800 text-amber-300 hover:bg-slate-700"
+                }`}
+              >
+                {ex === "Wide" ? "WD" : ex === "No Ball" ? "NB" : ex === "Leg Bye" ? "LB" : "BYE"}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              disabled={saving || !match}
+              onClick={() => setWicketModalOpen(true)}
+              className="h-12 rounded-xl bg-red-600 text-xs font-black text-white shadow hover:bg-red-500 active:scale-95 disabled:opacity-50"
+            >
+              OUT ☝️
+            </button>
+          </div>
+
+          {activeExtra && (
+            <div className="mt-3 rounded-xl border border-amber-400/40 bg-amber-950/30 p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-extrabold text-amber-300">{activeExtra} — Kitne extra/bat runs bane?</span>
+                <button type="button" onClick={() => setActiveExtra(null)} className="text-xs font-bold text-slate-400 hover:text-white">
+                  Cancel ✕
+                </button>
+              </div>
+              <div className="grid grid-cols-6 gap-1.5">
+                {(activeExtra === "Bye" || activeExtra === "Leg Bye" ? [1, 2, 3, 4] : [0, 1, 2, 3, 4, 6]).map((er) => (
+                  <button
+                    key={er}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleExtraSubmit(er)}
+                    className="rounded-lg bg-amber-400 py-2 text-xs font-black text-slate-950 hover:bg-amber-300"
+                  >
+                    {activeExtra === "Wide" ? `WD+${er}` : activeExtra === "No Ball" ? `NB+${er}` : `${activeExtra} ${er}`}
                   </button>
                 ))}
               </div>
+            </div>
+          )}
 
-              <h3 className="mb-3 mt-5 font-bold text-[#007a5e]">Extras</h3>
-              <div className="grid grid-cols-2 gap-3">
-                <button onClick={() => addDelivery("Wide +1", 0, 1, false, "Wide")} disabled={saving} className="rounded-lg bg-[#2563eb] p-3 font-bold disabled:opacity-50">Wide +1</button>
-                <button onClick={() => addDelivery("No Ball +1", 0, 1, false, "No Ball")} disabled={saving} className="rounded-lg bg-[#2563eb] p-3 font-bold disabled:opacity-50">No Ball +1</button>
-                <button onClick={() => addDelivery("Bye +1", 0, 1, true, "Bye")} disabled={saving} className="rounded-lg bg-[#4f46e5] p-3 font-bold disabled:opacity-50">Bye +1</button>
-                <button onClick={() => addDelivery("Leg Bye +1", 0, 1, true, "Leg Bye")} disabled={saving} className="rounded-lg bg-[#4f46e5] p-3 font-bold disabled:opacity-50">Leg Bye +1</button>
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              disabled={saving || history.length === 0}
+              onClick={undoLastBall}
+              className="rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+            >
+              ↩ Undo Ball
+            </button>
+            <button
+              type="button"
+              disabled={saving || !match || currentInnings === 2}
+              onClick={startSecondInnings}
+              className="rounded-xl border border-blue-500/40 bg-blue-950/70 py-2.5 text-xs font-bold text-blue-200 hover:bg-blue-900 disabled:opacity-40"
+            >
+              🔁 End Innings
+            </button>
+            <button
+              type="button"
+              disabled={saving || !match}
+              onClick={finishMatch}
+              className="rounded-xl border border-yellow-500/40 bg-yellow-500/20 py-2.5 text-xs font-bold text-yellow-300 hover:bg-yellow-500/30 disabled:opacity-40"
+            >
+              🏁 Finish Match
+            </button>
+          </div>
+        </section>
+
+        {wicketModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+            <form
+              onSubmit={handleWicketConfirm}
+              className="w-full max-w-md space-y-3 rounded-2xl border border-red-500/40 bg-slate-900 p-4 text-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h3 className="text-base font-black text-red-400">☝️ Wicket Details</h3>
+                <button type="button" onClick={() => setWicketModalOpen(false)} className="text-sm font-bold text-slate-400">✕</button>
               </div>
 
-              <h3 className="mb-3 mt-5 font-bold text-[#007a5e]">Wicket</h3>
-              <label className="block text-sm">
-                Dismissal Type
-                <select value={wicketType} onChange={(e) => setWicketType(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100">
-                  {wicketTypes.map((type) => <option key={type}>{type}</option>)}
-                </select>
-              </label>
-
-              <label className="mt-3 block text-sm">
-                Out Batsman
-                <select value={dismissedPlayer} onChange={(e) => setDismissedPlayer(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 outline-none focus:border-[#009270] focus:ring-2 focus:ring-emerald-100">
-                  <option value="">Select Out Batsman</option>
-                  {[striker, nonStriker].filter(Boolean).map((player) => (
-                    <option key={player} value={player}>{player}</option>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-400">Dismissal Type</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {WICKET_TYPES.map((wt) => (
+                    <button
+                      key={wt}
+                      type="button"
+                      onClick={() => setWicketType(wt)}
+                      className={`rounded-lg py-2 text-xs font-bold ${wicketType === wt ? "bg-red-600 text-white" : "bg-slate-800 text-slate-300"}`}
+                    >
+                      {wt}
+                    </button>
                   ))}
-                </select>
-              </label>
+                </div>
+              </div>
+
+              {wicketType === "Run Out" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-400">Who is Out?</label>
+                    <select
+                      value={outWho}
+                      onChange={(e) => setOutWho(e.target.value as "striker" | "nonStriker")}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs font-bold"
+                    >
+                      <option value="striker">Striker ({striker || "Batter 1"})</option>
+                      <option value="nonStriker">Non-Striker ({nonStriker || "Batter 2"})</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-400">Runs Completed</label>
+                    <select
+                      value={wicketRuns}
+                      onChange={(e) => setWicketRuns(Number(e.target.value))}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs font-bold"
+                    >
+                      <option value={0}>0 runs</option>
+                      <option value={1}>1 run</option>
+                      <option value={2}>2 runs</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-400">Fielder / Keeper Name (Optional)</label>
+                <input
+                  type="text"
+                  value={fielder}
+                  onChange={(e) => setFielder(e.target.value)}
+                  placeholder="e.g. Rahmatullah"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-400">New Batter Name</label>
+                <input
+                  type="text"
+                  value={newBatter}
+                  onChange={(e) => setNewBatter(e.target.value)}
+                  placeholder="Agle batter ka naam..."
+                  required
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm"
+                />
+              </div>
 
               <button
-                onClick={() => addDelivery(`Wicket - ${wicketType}`, 0, 0, true, "", true)}
-                disabled={saving || score.inningsComplete}
-                className="mt-3 w-full rounded-xl bg-red-600 p-3.5 font-bold shadow-md disabled:opacity-50"
+                type="submit"
+                disabled={saving}
+                className="w-full rounded-xl bg-red-600 py-2.5 text-sm font-black text-white hover:bg-red-500 disabled:opacity-50"
               >
-                CONFIRM WICKET
+                {saving ? "Saving..." : "Confirm Wicket"}
               </button>
-
-              <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-center text-emerald-800">
-                {saving ? "Saving..." : message || "Ready for next ball"}
-              </div>
-
-              <p className="mt-3 text-xs text-slate-500">
-                Wicket ke baad naya batsman dropdown se select karein. Over complete hone par bowler manually change karein.
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
-              <h3 className="mb-3 font-bold text-[#007a5e]">Ball-by-Ball History</h3>
-              <div className="space-y-2">
-                {history
-                  .filter((item) => item.innings === score.innings)
-                  .slice()
-                  .reverse()
-                  .slice(0, 30)
-                  .map((item, index) => (
-                    <div key={`${item.recordedAt}-${index}`} className="rounded-lg bg-[#e6f7ef] p-3 text-sm">
-                      <strong>{item.label}</strong>
-                      {" — "}
-                      {item.striker} vs {item.bowler}
-                      {item.wicket && ` | ${item.dismissedPlayer}: ${item.wicketType}`}
-                    </div>
-                  ))}
-                {history.length === 0 && (
-                  <p className="text-sm text-slate-500">Abhi koi ball record nahi hai.</p>
-                )}
-              </div>
-            </div>
-          </>
+            </form>
+          </div>
         )}
 
-        {matches.length === 0 && (
-          <p className="rounded-2xl bg-[#102a43] p-4 text-white">
-            Pehle Teams & Players mein teams save karein, phir Match Management mein match create karein.
-          </p>
-        )}
-      </section>
-    
-      <AdminCommentaryBox />
+        <AdminCommentaryBox />
+      </div>
     </main>
   );
 }
