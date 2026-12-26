@@ -10,6 +10,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import AddTournamentForm from "@/components/AddTournamentForm";
 
 type TeamItem = {
   id: string;
@@ -363,70 +364,13 @@ export default function TournamentManagementAdminPage() {
 
         {/* Create Tournament Form */}
         {showCreate && (
-          <form
-            onSubmit={handleCreateTournament}
-            className="space-y-3 rounded-2xl border border-yellow-400/40 bg-slate-900 p-4 shadow-xl"
-          >
-            <h2 className="text-sm font-black text-yellow-300">✨ Create New Tournament</h2>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <input
-                type="text"
-                value={tName}
-                onChange={(e) => setTName(e.target.value)}
-                placeholder="Tournament Name (e.g. Royal Cup Bedauli 2026)"
-                required
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-white"
-              />
-              <input
-                type="text"
-                value={tVenue}
-                onChange={(e) => setTVenue(e.target.value)}
-                placeholder="Venue / Ground Name"
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-              />
-              <select
-                value={tFormat}
-                onChange={(e) => setTFormat(e.target.value)}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-              >
-                <option>League + Knockout</option>
-                <option>Knockout Only</option>
-                <option>Round Robin League</option>
-              </select>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={tOvers}
-                  onChange={(e) => setTOvers(Number(e.target.value) || 12)}
-                  placeholder="Overs"
-                  className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm font-bold text-yellow-300"
-                />
-                <input
-                  type="text"
-                  value={tSeason}
-                  onChange={(e) => setTSeason(e.target.value)}
-                  placeholder="Season"
-                  className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-white"
-                />
-                <input
-                  type="text"
-                  value={tPrize}
-                  onChange={(e) => setTPrize(e.target.value)}
-                  placeholder="Prize Pool"
-                  className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-white"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-black text-white hover:bg-emerald-500 disabled:opacity-50"
-            >
-              {saving ? "Creating..." : "Create Tournament"}
-            </button>
-          </form>
+          <AddTournamentForm
+            onClose={() => setShowCreate(false)}
+            onCreated={(id) => {
+              setSelectedId(id);
+              setShowCreate(false);
+            }}
+          />
         )}
 
         {/* Tournament Selector */}
