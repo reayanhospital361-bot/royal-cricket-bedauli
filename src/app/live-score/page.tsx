@@ -49,6 +49,7 @@ type Match = {
   result?: string;
   scoreHistory?: BallRecord[];
   playerOfMatch?: string;
+  customCommentary?: { id?: number; time?: string; tag?: string; text?: string }[];
 };
 
 type TabType = "Info" | "Live" | "Scorecard" | "Squads" | "Overs" | "Graphs";
@@ -508,7 +509,7 @@ export default function PublicLiveScore() {
                 <a href="/teams" className="rounded px-2 py-1.5 hover:bg-white/10">Teams</a>
                 <a href="/players" className="rounded px-2 py-1.5 hover:bg-white/10">Players</a>
                 <a href="/records" className="rounded px-2 py-1.5 hover:bg-white/10">Records</a>
-                <a href="/admin" className="rounded px-2 py-1.5 text-yellow-200 hover:bg-white/10">Owner Login</a>
+                <a href="/admin/commentary" className="rounded px-2 py-1.5 text-yellow-200 hover:bg-white/10">Post Commentary</a>
               </div>
             </nav>
           )}
@@ -839,6 +840,15 @@ export default function PublicLiveScore() {
                 )}
 
                 <div className="divide-y divide-gray-100 px-4 py-2">
+                  {[...(matchData.m.customCommentary || [])].reverse().map((c, idx) => (
+                    <div key={c.id || idx} className="py-3 text-[13.5px] leading-relaxed text-[#222222]">
+                      <span className="mr-1.5 font-bold text-[#111111]">
+                        {c.time ? `${c.time} Local Time` : "Update"}
+                        {c.tag ? ` (${c.tag})` : ""}:
+                      </span>
+                      <span>{c.text}</span>
+                    </div>
+                  ))}
                   {matchData.currentStats.commentary.length > 0 ? (
                     matchData.currentStats.commentary.map((item) => (
                       <div key={item.id} className="py-3 text-[13.5px] leading-relaxed text-[#222222]">
