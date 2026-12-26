@@ -24,6 +24,7 @@ type Match = {
   liveScore?: { runs?: number; wickets?: number; balls?: number };
   scoreHistory?: BallRecord[];
   customCommentary?: CustomComm[];
+  playerOfMatch?: string;
 };
 
 const ONE_TAP_UPDATES = [
@@ -42,6 +43,8 @@ export default function AdminCommentaryBox() {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
+  const [potmInput, setPotmInput] = useState("");
+  const [potmSaving, setPotmSaving] = useState(false);
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
@@ -114,6 +117,23 @@ export default function AdminCommentaryBox() {
     }
   }
 
+  async function savePotm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedId) return;
+    setPotmSaving(true);
+    try {
+      await updateDoc(doc(db, "publicMatches", selectedId), {
+        playerOfMatch: potmInput.trim(),
+      });
+      alert(potmInput.trim() ? "Player of the Match update ho gaya!" : "Player of the Match hata diya gaya.");
+    } catch (err) {
+      console.error(err);
+      alert("Update nahi ho saka.");
+    } finally {
+      setPotmSaving(false);
+    }
+  }
+
   async function postCommentary(e: React.FormEvent) {
     e.preventDefault();
     await saveEntry(tag, text);
@@ -144,6 +164,24 @@ export default function AdminCommentaryBox() {
           </a>
         </div>
       </div>
+
+      <form onSubmit={savePotm} className="mb-4 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 sm:flex-row sm:items-center">
+        <span className="shrink-0 text-xs font-extrabold text-amber-800">🏆 Player of the Match:</span>
+        <input
+          type="text"
+          value={potmInput}
+          onChange={(e) => setPotmInput(e.target.value)}
+          placeholder={currentMatch?.playerOfMatch || "Player ka naam likhein..."}
+          className="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-sm"
+        />
+        <button
+          type="submit"
+          disabled={potmSaving || !selectedId}
+          className="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+        >
+          {potmSaving ? "Saving..." : "Save POTM"}
+        </button>
+      </form>
 
       <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
         One-Tap Instant Post

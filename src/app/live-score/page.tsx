@@ -680,6 +680,27 @@ export default function PublicLiveScore() {
                   </div>
                 </div>
 
+                {matchData.m.playerOfMatch && (
+                  <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50 px-3.5 py-2.5 shadow-sm">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400/20 text-xl">
+                        🏆
+                      </span>
+                      <div>
+                        <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
+                          Player of the Match
+                        </p>
+                        <p className="text-sm font-black text-[#111111]">
+                          {matchData.m.playerOfMatch}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                      POTM
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-2 border-y border-gray-200 px-4 py-2.5 text-[12px]">
                   <div className="shrink-0">
                     <span className="text-gray-500">P&apos;SHIP </span>
@@ -828,16 +849,7 @@ export default function PublicLiveScore() {
                   </a>
                 </div>
 
-                {matchData.m.playerOfMatch && (
-                  <div className="border-b border-gray-200 bg-amber-50/70 px-4 py-2.5 text-xs">
-                    <span className="font-bold text-amber-800">
-                      🏆 Player of the Match:{" "}
-                    </span>
-                    <span className="font-bold text-gray-900">
-                      {matchData.m.playerOfMatch}
-                    </span>
-                  </div>
-                )}
+                
 
                 <div className="divide-y divide-gray-100 px-4 py-2">
                   {[...(matchData.m.customCommentary || [])].reverse().map((c, idx) => (
@@ -1041,6 +1053,14 @@ export default function PublicLiveScore() {
                     {matchData.m.status || "Upcoming"}
                   </span>
                 </div>
+                {matchData.m.playerOfMatch && (
+                  <div className="flex justify-between py-3">
+                    <span className="text-gray-500">Player of the Match</span>
+                    <span className="font-bold text-right text-amber-700">
+                      🏆 {matchData.m.playerOfMatch}
+                    </span>
+                  </div>
+                )}
                 {matchData.m.result && (
                   <div className="flex justify-between py-3">
                     <span className="text-gray-500">Result</span>
