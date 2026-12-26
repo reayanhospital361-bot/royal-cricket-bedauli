@@ -49,6 +49,7 @@ type Match = {
   result?: string;
   scoreHistory?: BallRecord[];
   playerOfMatch?: string;
+  playerOfMatchPhoto?: string;
   customCommentary?: { id?: number; time?: string; tag?: string; text?: string }[];
 };
 
@@ -83,6 +84,25 @@ export default function PublicLiveScore() {
   const [activeTab, setActiveTab] = useState<TabType>("Live");
   const [scorecardInnings, setScorecardInnings] = useState<number>(1);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [playerPhotos, setPlayerPhotos] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, "players"),
+      (snap) => {
+        const map: Record<string, string> = {};
+        snap.docs.forEach((d) => {
+          const data = d.data() as Record<string, string>;
+          const name = (data.name || data.playerName || "").trim().toLowerCase();
+          const photo = data.photo || data.photoUrl || data.image || data.imageUrl || data.avatar || "";
+          if (name && photo) map[name] = photo;
+        });
+        setPlayerPhotos(map);
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
@@ -720,9 +740,21 @@ export default function PublicLiveScore() {
                 {(matchData.m.playerOfMatch || matchData.autoPotm) && (
                   <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50 px-3.5 py-2.5 shadow-sm">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-400/20 text-xl">
-                        🏆
-                      </span>
+                      {(() => {
+                        const pName = (matchData.m.playerOfMatch || matchData.autoPotm?.name || "").trim().toLowerCase();
+                        const photoUrl = matchData.m.playerOfMatchPhoto || playerPhotos[pName];
+                        return photoUrl ? (
+                          <img
+                            src={photoUrl}
+                            alt={matchData.m.playerOfMatch || matchData.autoPotm?.name || "Player"}
+                            className="h-11 w-11 shrink-0 rounded-full border-2 border-amber-400 object-cover shadow-sm"
+                          />
+                        ) : (
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-xl">
+                            🏆
+                          </span>
+                        );
+                      })()}
                       <div>
                         <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
                           {matchData.m.status === "Completed" || matchData.m.playerOfMatch

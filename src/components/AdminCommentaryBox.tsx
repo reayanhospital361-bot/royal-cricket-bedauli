@@ -25,6 +25,7 @@ type Match = {
   scoreHistory?: BallRecord[];
   customCommentary?: CustomComm[];
   playerOfMatch?: string;
+  playerOfMatchPhoto?: string;
 };
 
 const ONE_TAP_UPDATES = [
@@ -44,6 +45,7 @@ export default function AdminCommentaryBox() {
   const [saving, setSaving] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [potmInput, setPotmInput] = useState("");
+  const [potmPhotoInput, setPotmPhotoInput] = useState("");
   const [potmSaving, setPotmSaving] = useState(false);
 
   useEffect(() => {
@@ -124,6 +126,7 @@ export default function AdminCommentaryBox() {
     try {
       await updateDoc(doc(db, "publicMatches", selectedId), {
         playerOfMatch: potmInput.trim(),
+        playerOfMatchPhoto: potmPhotoInput.trim(),
       });
       alert(potmInput.trim() ? "Player of the Match update ho gaya!" : "Player of the Match hata diya gaya.");
     } catch (err) {
@@ -172,6 +175,13 @@ export default function AdminCommentaryBox() {
           value={potmInput}
           onChange={(e) => setPotmInput(e.target.value)}
           placeholder={currentMatch?.playerOfMatch || "Player ka naam likhein..."}
+          className="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-sm"
+        />
+        <input
+          type="url"
+          value={potmPhotoInput}
+          onChange={(e) => setPotmPhotoInput(e.target.value)}
+          placeholder="Photo URL (optional)"
           className="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-sm"
         />
         <button
