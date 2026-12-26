@@ -17,6 +17,7 @@ const navigation = [
   { label: "Points Table", href: "/admin/points-table", icon: "📊" },
   { label: "News & Alerts", href: "/admin/news", icon: "📰" },
   { label: "Videos", href: "/admin/videos", icon: "🎬" },
+  { label: "Club Information", href: "/admin/club-info", icon: "🏏" },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
