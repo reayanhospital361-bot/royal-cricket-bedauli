@@ -1,10 +1,16 @@
 "use client";
 
 import { PublicNav } from "@/components/PublicShell";
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+
+type InningsScore = {
+  runs?: number;
+  wickets?: number;
+  balls?: number;
+  battingTeam?: string;
+};
 
 type Match = {
   id: string;
@@ -15,76 +21,428 @@ type Match = {
   matchDate?: string;
   overs?: number;
   status?: string;
-  liveScore?: { runs?: number; wickets?: number; balls?: number; innings?: number };
-  inningsScores?: Record<string, { runs?: number; wickets?: number; balls?: number; battingTeam?: string }>;
+  liveScore?: {
+    runs?: number;
+    wickets?: number;
+    balls?: number;
+    innings?: number;
+  };
+  inningsScores?: Record<string, InningsScore>;
   currentBattingTeam?: string;
   winner?: string;
   result?: string;
 };
 
+type FilterType = "All" | "Live" | "Upcoming" | "Completed";
+
 function oversText(balls = 0) {
   return `${Math.floor(balls / 6)}.${balls % 6}`;
+}
+
+function runRate(runs = 0, balls = 0) {
+  if (balls <= 0) return "0.00";
+  return ((runs * 6) / balls).toFixed(2);
+}
+
+function statusStyle(status = "") {
+  if (status === "Live") return "bg-red-100 text-red-700";
+  if (status === "Completed") return "bg-blue-100 text-blue-800";
+  return "bg-green-100 text-green-800";
 }
 
 export default function PublicLiveScore() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState<FilterType>("All");
 
-  useEffect(() => onSnapshot(collection(db, "publicMatches"), snap => {
-    setMatches(snap.docs.map(d => ({ id: d.id, ...d.data() } as Match)));
-    setLoading(false);
-  }, error => {
-    console.error(error);
-    setLoading(false);
-  }), []);
+  useEffect(() => {
+    const unsubscribe = onSnapshot(
+      collection(db, "publicMatches"),
+      (snap) => {
+        setMatches(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...d.data(),
+          })) as Match[]
+        );
+        setLoading(false);
+        setError("");
+      },
+      (err) => {
+        console.error("Live score error:", err);
+        setError("Live score load nahi ho saka. Please refresh karein.");
+        setLoading(false);
+      }
+    );
 
-  const sorted = [...matches].sort((a, b) => {
-    const rank = (s = "") => s === "Live" ? 0 : s === "Upcoming" ? 1 : 2;
-    return rank(a.status) - rank(b.status);
-  });
+    return () => unsubscribe();
+  }, []);
+
+  const sorted = useMemo(() => {
+    return [...matches].sort((a, b) => {
+      const rank = (status = "") =>
+        status === "Live" ? 0 : status === "Upcoming" ? 1 : 2;
+
+      return rank(a.status) - rank(b.status);
+    });
+  }, [matches]);
+
+  const filtered = useMemo(() => {
+    if (filter === "All") return sorted;
+    return sorted.filter((m) => (m.status || "Upcoming") === filter);
+  }, [sorted, filter]);
+
+  const counts = {
+    All: matches.length,
+    Live: matches.filter((m) => m.status === "Live").length,
+    Upcoming: matches.filter((m) => m.status === "Upcoming").length,
+    Completed: matches.filter((m) => m.status === "Completed").length,
+  };
 
   return (
-    <main className="min-h-screen bg-[#edf1ef] p-4 text-[#183b32] md:p-8">
+    <main className="min-h-screen bg-[#eef1ef] p-3 text-[#183b32] sm:p-5 md:p-8">
       <PublicNav />
+
       <div className="mx-auto max-w-6xl">
-        <header className="mb-6 rounded-2xl bg-green-800 p-6 text-white">
-          <h1 className="text-2xl font-black text-yellow-300">ROYAL CRICKET BEDAULI</h1>
-          <p className="mt-2 text-lg font-bold">Public Live Score</p>
-          <p className="text-sm text-green-100">Bedauli, Kapilvastu, Nepal</p>
+        <header className="mb-5 overflow-hidden rounded-2xl bg-gradient-to-r from-green-900 to-green-700 p-5 text-white shadow-lg sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold tracking-[3px] text-yellow-300">
+                ROYAL CRICKET CLUB
+              </p>
+              <h1 className="mt-2 text-2xl font-black text-yellow-300 sm:text-3xl">
+                ROYAL CRICKET BEDAULI
+              </h1>
+              <p className="mt-2 text-sm text-green-100">
+                Bedauli, Kapilvastu, Nepal
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-center">
+              <p className="text-2xl font-black">{counts.Live}</p>
+              <p className="text-xs font-bold text-green-100">LIVE MATCHES</p>
+            </div>
+          </div>
+          <p className="mt-5 border-t border-white/20 pt-3 text-sm font-semibold text-green-100">
+            Public Live Score · Real-time Match Updates
+          </p>
         </header>
-        <div className="mb-5 flex flex-wrap gap-3">
-          <a className="rounded-lg bg-yellow-400 px-4 py-2 font-bold text-[#183b32]" href="/">Home</a>
-          <a className="rounded-lg bg-green-800 px-4 py-2 font-bold text-white" href="/points-table">Points Table & NRR</a>
+
+        <div className="mb-5 flex flex-wrap gap-2">
+          <a
+            className="rounded-lg bg-yellow-400 px-4 py-2 text-sm font-bold text-[#183b32] shadow-sm"
+            href="/"
+          >
+            Home
+          </a>
+          <a
+            className="rounded-lg bg-green-800 px-4 py-2 text-sm font-bold text-white shadow-sm"
+            href="/matches"
+          >
+            All Matches
+          </a>
+          <a
+            className="rounded-lg bg-white px-4 py-2 text-sm font-bold text-green-800 shadow-sm"
+            href="/points-table"
+          >
+            Points Table & NRR
+          </a>
         </div>
-        {loading && <p>Live matches load ho rahe hain...</p>}
-        {!loading && sorted.length === 0 && <p className="rounded-xl bg-white p-6">Abhi koi match available nahi hai.</p>}
-        <div className="grid gap-4">
-          {sorted.map(m => {
+
+        <section className="mb-5 rounded-2xl border border-green-100 bg-white p-3 shadow-sm sm:p-4">
+          <div className="flex flex-wrap gap-2">
+            {(["All", "Live", "Upcoming", "Completed"] as FilterType[]).map(
+              (item) => (
+                <button
+                  key={item}
+                  onClick={() => setFilter(item)}
+                  className={`rounded-xl px-4 py-2 text-sm font-bold transition ${
+                    filter === item
+                      ? "bg-green-800 text-white shadow"
+                      : "bg-[#eef1ef] text-green-900 hover:bg-green-100"
+                  }`}
+                >
+                  {item} ({counts[item]})
+                </button>
+              )
+            )}
+          </div>
+        </section>
+
+        {loading && (
+          <div className="rounded-2xl bg-white p-8 text-center font-semibold text-green-800 shadow-sm">
+            <p className="animate-pulse">Live matches load ho rahe hain...</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+            {error}
+          </div>
+        )}
+
+        {!loading && filtered.length === 0 && (
+          <div className="rounded-2xl border border-green-100 bg-white p-8 text-center shadow-sm">
+            <div className="mb-2 text-4xl">🏏</div>
+            <h2 className="text-lg font-black text-green-900">
+              {filter === "All"
+                ? "Abhi koi match available nahi hai."
+                : `Abhi koi ${filter.toLowerCase()} match nahi hai.`}
+            </h2>
+            <p className="mt-2 text-sm text-gray-500">
+              Match publish hone par yahan automatically dikhai dega.
+            </p>
+          </div>
+        )}
+
+        <div className="grid gap-5">
+          {filtered.map((m) => {
             const s = m.liveScore || {};
-            const batting = m.currentBattingTeam === "B" ? m.teamB : m.teamA;
+            const innings = s.innings || 1;
+            const batting =
+              m.currentBattingTeam === "B" ? m.teamB : m.teamA;
+            const bowling =
+              m.currentBattingTeam === "B" ? m.teamA : m.teamB;
+
+            const runs = s.runs || 0;
+            const wickets = s.wickets || 0;
+            const balls = s.balls || 0;
+            const totalOvers = m.overs || 0;
+            const totalBalls = totalOvers * 6;
+            const ballsRemaining = Math.max(totalBalls - balls, 0);
+
+            const firstInnings = m.inningsScores?.["1"];
+            const secondInnings = m.inningsScores?.["2"];
+
+            const target =
+              innings === 2 && firstInnings
+                ? (firstInnings.runs || 0) + 1
+                : 0;
+
+            const runsNeeded = Math.max(target - runs, 0);
+            const requiredRate =
+              innings === 2 && ballsRemaining > 0
+                ? ((runsNeeded * 6) / ballsRemaining).toFixed(2)
+                : innings === 2 && runsNeeded > 0
+                  ? "N/A"
+                  : "0.00";
+
             return (
-              <article key={m.id} className="rounded-2xl border border-green-200 bg-white p-5 shadow-sm">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-green-800">{m.tournament || "Friendly"}</span>
-                  <span className={"rounded-full px-3 py-1 text-sm font-bold " + (m.status === "Live" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-800")}>{m.status || "Upcoming"}</span>
-                </div>
-                <h2 className="text-xl font-black">{m.teamA} <span className="text-green-500">vs</span> {m.teamB}</h2>
-                {m.status === "Upcoming" ? (
-                  <p className="mt-3 text-sm text-green-800">{m.matchDate || "Date not set"} · {m.venue || "Venue not set"} · {m.overs || "-"} Overs</p>
-                ) : (
-                  <div className="mt-4 rounded-xl bg-[#edf1ef] p-4">
-                    <p className="text-sm font-semibold text-green-700">{m.status === "Completed" ? "Match Result" : `Batting: ${batting || ""}`}</p>
-                    <p className="mt-1 text-3xl font-black">{s.runs || 0}/{s.wickets || 0}</p>
-                    <p className="text-sm">Overs {oversText(s.balls || 0)} / {m.overs || "-"} · Innings {s.innings || 1}</p>
-                    {m.inningsScores?.["1"] && <p className="mt-2 text-sm">1st Innings: {m.inningsScores["1"].runs || 0}/{m.inningsScores["1"].wickets || 0}</p>}
-                    {m.result && <p className="mt-2 font-bold text-green-900">{m.result}</p>}
-                    {m.winner && <p className="font-bold">Winner: {m.winner}</p>}
+              <article
+                key={m.id}
+                className="overflow-hidden rounded-2xl border border-green-200 bg-white shadow-md"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-green-100 bg-[#f7faf8] px-4 py-3 sm:px-5">
+                  <div>
+                    <p className="text-sm font-black text-green-800">
+                      {m.tournament || "Friendly Match"}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      {m.venue || "Venue not set"}
+                    </p>
                   </div>
-                )}
+                  <span
+                    className={`rounded-full px-3 py-1.5 text-xs font-black ${statusStyle(
+                      m.status
+                    )}`}
+                  >
+                    {m.status || "Upcoming"}
+                  </span>
+                </div>
+
+                <div className="p-4 sm:p-5">
+                  <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+                    <div className="min-w-0">
+                      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-xl font-black text-green-900">
+                        {m.teamA?.charAt(0) || "A"}
+                      </div>
+                      <h2 className="break-words text-sm font-black sm:text-lg">
+                        {m.teamA}
+                      </h2>
+                    </div>
+
+                    <span className="rounded-lg bg-yellow-100 px-3 py-2 text-sm font-black text-green-900">
+                      VS
+                    </span>
+
+                    <div className="min-w-0">
+                      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-xl font-black text-green-900">
+                        {m.teamB?.charAt(0) || "B"}
+                      </div>
+                      <h2 className="break-words text-sm font-black sm:text-lg">
+                        {m.teamB}
+                      </h2>
+                    </div>
+                  </div>
+
+                  {m.status === "Upcoming" ? (
+                    <div className="rounded-xl bg-[#edf5ef] p-4 text-center">
+                      <p className="font-black text-green-900">
+                        Match Coming Soon
+                      </p>
+                      <p className="mt-2 text-sm text-green-800">
+                        {m.matchDate || "Date not set"} · {m.overs || "-"} Overs
+                      </p>
+                      <p className="mt-1 text-xs text-gray-600">
+                        {m.venue || "Venue not set"}
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="rounded-xl bg-[#edf1ef] p-4 sm:p-5">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-bold text-green-800">
+                            {m.status === "Completed"
+                              ? "MATCH RESULT"
+                              : `INNINGS ${innings} · ${batting} BATTING`}
+                          </p>
+                          <span className="text-xs font-bold text-gray-600">
+                            {m.overs || "-"} Overs Match
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-end justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-bold text-gray-500">
+                              {batting}
+                            </p>
+                            <p className="text-4xl font-black tracking-tight text-green-950 sm:text-5xl">
+                              {runs}/{wickets}
+                            </p>
+                            <p className="mt-2 text-sm font-semibold text-gray-600">
+                              Overs {oversText(balls)} / {m.overs || "-"}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl bg-white px-4 py-3 text-center shadow-sm">
+                            <p className="text-xs font-bold text-gray-500">
+                              CRR
+                            </p>
+                            <p className="text-2xl font-black text-green-800">
+                              {runRate(runs, balls)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {innings === 2 && target > 0 && (
+                          <div className="mt-4 grid grid-cols-2 gap-2">
+                            <div className="rounded-lg bg-white p-3">
+                              <p className="text-xs font-semibold text-gray-500">
+                                Target
+                              </p>
+                              <p className="text-xl font-black text-green-900">
+                                {target}
+                              </p>
+                            </div>
+                            <div className="rounded-lg bg-white p-3">
+                              <p className="text-xs font-semibold text-gray-500">
+                                Runs Needed
+                              </p>
+                              <p className="text-xl font-black text-green-900">
+                                {runsNeeded}
+                              </p>
+                            </div>
+                            <div className="rounded-lg bg-white p-3">
+                              <p className="text-xs font-semibold text-gray-500">
+                                Balls Remaining
+                              </p>
+                              <p className="text-xl font-black text-green-900">
+                                {ballsRemaining}
+                              </p>
+                            </div>
+                            <div className="rounded-lg bg-white p-3">
+                              <p className="text-xs font-semibold text-gray-500">
+                                Required Run Rate
+                              </p>
+                              <p className="text-xl font-black text-green-900">
+                                {requiredRate}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {firstInnings && (
+                          <div className="mt-4 rounded-lg border border-green-100 bg-white p-3">
+                            <p className="text-xs font-bold text-gray-500">
+                              FIRST INNINGS
+                            </p>
+                            <p className="mt-1 font-black text-green-900">
+                              {firstInnings.battingTeam || bowling}{" "}
+                              {firstInnings.runs || 0}/
+                              {firstInnings.wickets || 0}
+                              <span className="ml-2 text-xs font-semibold text-gray-500">
+                                ({oversText(firstInnings.balls || 0)} Overs)
+                              </span>
+                            </p>
+                          </div>
+                        )}
+
+                        {secondInnings && (
+                          <div className="mt-2 rounded-lg border border-green-100 bg-white p-3">
+                            <p className="text-xs font-bold text-gray-500">
+                              SECOND INNINGS
+                            </p>
+                            <p className="mt-1 font-black text-green-900">
+                              {secondInnings.battingTeam || batting}{" "}
+                              {secondInnings.runs || 0}/
+                              {secondInnings.wickets || 0}
+                              <span className="ml-2 text-xs font-semibold text-gray-500">
+                                ({oversText(secondInnings.balls || 0)} Overs)
+                              </span>
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {m.result && (
+                        <div className="mt-3 rounded-xl border border-yellow-200 bg-yellow-50 p-3 text-center">
+                          <p className="text-sm font-black text-green-900">
+                            {m.result}
+                          </p>
+                          {m.winner && (
+                            <p className="mt-1 text-xs font-bold text-green-800">
+                              Winner: {m.winner}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {m.status === "Live" && (
+                        <p className="mt-3 text-center text-xs font-bold text-red-600">
+                          ● LIVE · Score automatically updates
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-green-100 bg-[#f8faf8] px-4 py-3">
+                  <span className="text-xs text-gray-500">
+                    {m.matchDate || "Royal Cricket Bedauli"}
+                  </span>
+                  <a
+                    href="/matches"
+                    className="rounded-lg bg-green-800 px-4 py-2 text-xs font-bold text-white hover:bg-green-900"
+                  >
+                    Matches
+                  </a>
+                </div>
               </article>
             );
           })}
         </div>
+
+        <footer className="mt-8 rounded-2xl bg-green-900 p-5 text-center text-white">
+          <p className="font-black text-yellow-300">
+            ROYAL CRICKET BEDAULI
+          </p>
+          <p className="mt-1 text-xs text-green-100">
+            Bedauli, Kapilvastu, Nepal
+          </p>
+          <p className="mt-3 text-xs text-green-200">
+            Live Cricket Scores · Match Updates · Points Table
+          </p>
+        </footer>
       </div>
     </main>
   );
