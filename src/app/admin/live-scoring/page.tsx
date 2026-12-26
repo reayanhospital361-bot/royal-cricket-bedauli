@@ -207,6 +207,8 @@ export default function LiveScoringPage() {
 
     setSaving(true);
     try {
+
+
       await updateDoc(doc(db, "matches", selectedId), {
         playerOfMatch,
         updatedAt: serverTimestamp(),
@@ -472,6 +474,35 @@ export default function LiveScoringPage() {
         recordedAt: new Date().toISOString(),
       };
 
+      const allMatchRecords = [
+        ...(selectedMatch.scoreHistory || []),
+        record,
+      ];
+
+      const playerPerformance: Record<string, { runs: number; wickets: number }> = {};
+
+      allMatchRecords.forEach((item: any) => {
+        const batter = item.striker;
+        const bowler = item.bowler;
+
+        if (batter) {
+          playerPerformance[batter] ||= { runs: 0, wickets: 0 };
+          playerPerformance[batter].runs += Number(item.batterRuns) || 0;
+        }
+
+        if (bowler && item.bowlerWicket === true) {
+          playerPerformance[bowler] ||= { runs: 0, wickets: 0 };
+          playerPerformance[bowler].wickets += 1;
+        }
+      });
+
+      const autoPlayerOfMatch = Object.entries(playerPerformance)
+        .map(([name, stats]) => ({
+          name,
+          points: stats.runs + stats.wickets * 20,
+        }))
+        .sort((a, b) => b.points - a.points)[0]?.name || "";
+
       await updateDoc(doc(db, "matches", selectedId), {
         liveScore: nextScore,
         currentBattingTeam: battingTeam,
@@ -489,6 +520,7 @@ export default function LiveScoringPage() {
                 "2": { ...nextScore, battingTeam },
               },
               winnerTeam,
+              playerOfMatch: autoPlayerOfMatch,
               winner: winnerName,
               result: resultText,
               status: "Completed",
