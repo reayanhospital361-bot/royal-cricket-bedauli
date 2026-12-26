@@ -1,6 +1,4 @@
 "use client";
-import HomeShowcaseSections from "@/components/HomeShowcaseSections";
-
 import ClubInfoSection from "@/components/ClubInfoSection";
 
 
@@ -209,7 +207,134 @@ export default function Home() {
       </div>
 
       <main className="mx-auto max-w-[1180px] px-3 py-4 sm:px-5">
-        
+        <section className="mb-5">
+          <div className="mb-3 flex items-end justify-between">
+            <div>
+              <p className="text-[10px] font-black tracking-[0.2em] text-[#009270]">
+                ROYAL CRICKET BEDAULI
+              </p>
+              <h1 className="text-xl font-black tracking-tight text-[#183b30] sm:text-2xl">
+                MATCH CENTRE
+              </h1>
+              <p className="text-[11px] text-gray-500">
+                Live scores, upcoming fixtures and recent results
+              </p>
+            </div>
+            <Link
+              href="/matches"
+              className="shrink-0 rounded bg-[#009270] px-3 py-2 text-[10px] font-black text-white shadow-sm hover:bg-[#007a5e]"
+            >
+              ALL MATCHES →
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+              Loading matches...
+            </div>
+          ) : matches.length === 0 ? (
+            <div className="rounded-lg border border-gray-200 bg-white p-7 text-center shadow-sm">
+              <div className="text-4xl">🏏</div>
+              <p className="mt-2 text-sm font-black">
+                No matches available right now
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                New match schedules will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="flex snap-x gap-3 overflow-x-auto pb-3 [scrollbar-width:thin]">
+              {matches.slice(0, 8).map((match) => {
+                const live = match.status === "Live";
+                const completed = match.status === "Completed";
+
+                return (
+                  <article
+                    key={match.id}
+                    className="w-[280px] shrink-0 snap-start overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm hover:shadow-md sm:w-[310px]"
+                  >
+                    <div className="flex items-center justify-between border-b border-gray-100 bg-[#f8faf8] px-3 py-2">
+                      <span className="truncate text-[10px] font-bold text-gray-500">
+                        {match.tournament || "Royal Cricket Match"}
+                      </span>
+                      <span
+                        className={`ml-2 shrink-0 rounded px-2 py-1 text-[9px] font-black ${
+                          live
+                            ? "bg-red-600 text-white"
+                            : completed
+                              ? "bg-gray-200 text-gray-700"
+                              : "bg-yellow-100 text-yellow-800"
+                        }`}
+                      >
+                        {live ? "● LIVE" : completed ? "RESULT" : "UPCOMING"}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3 px-4 py-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-sm font-black">
+                          {match.teamA || "Team A"}
+                        </span>
+                        {live && (
+                          <strong className="shrink-0 text-base text-[#007a5e]">
+                            {match.liveScore?.runs ?? 0}/
+                            {match.liveScore?.wickets ?? 0}
+                          </strong>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-sm font-black">
+                          {match.teamB || "Team B"}
+                        </span>
+                        <span className="shrink-0 text-[10px] font-black text-gray-400">
+                          VS
+                        </span>
+                      </div>
+                      {live && (
+                        <p className="text-[11px] font-semibold text-gray-500">
+                          Overs {getOvers(match.liveScore?.balls || 0)} /{" "}
+                          {match.overs || 0}
+                        </p>
+                      )}
+                      {completed && (
+                        <p className="text-[11px] font-bold text-[#007a5e]">
+                          {match.result || match.winner || "Match completed"}
+                        </p>
+                      )}
+                      {!live && !completed && (
+                        <p className="text-[11px] text-gray-500">
+                          {match.matchDate || "Date not announced"}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-gray-100 bg-[#f7f9f7] px-3 py-2">
+                      <span className="truncate text-[10px] text-gray-500">
+                        {match.venue || "Bedauli"}
+                      </span>
+                      <Link
+                        href={
+                          live
+                            ? "/live-score"
+                            : completed
+                              ? "/scorecards"
+                              : "/matches"
+                        }
+                        className="shrink-0 text-[10px] font-black text-[#007a5e]"
+                      >
+                        {live
+                          ? "LIVE SCORE →"
+                          : completed
+                            ? "SCORECARD →"
+                            : "SCHEDULE →"}
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* Three column layout - continuation in Part 2B */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
@@ -256,9 +381,80 @@ export default function Home() {
             </section>
           </aside>
 
-          
-      <HomeShowcaseSections />
+          <section className="min-w-0 space-y-4">
+            <div className="relative overflow-hidden rounded-lg bg-gradient-to-r from-[#075b43] via-[#009270] to-[#75a92d] p-5 text-white shadow-sm sm:p-7">
+              <div className="relative z-10 max-w-md">
+                <p className="text-[10px] font-black tracking-[0.25em] text-yellow-200">BEDAULI • KAPILVASTU • NEPAL</p>
+                <h2 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">ROYAL CRICKET<br />BEDAULI</h2>
+                <p className="mt-2 text-xs text-green-50">One Club. One Team. One Passion.</p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Link href="/matches" className="rounded bg-white px-4 py-2 text-[10px] font-black text-[#007a5e]">MATCH FIXTURES →</Link>
+                  <Link href="/teams" className="rounded border border-white/70 px-4 py-2 text-[10px] font-black text-white">OUR TEAMS</Link>
+                </div>
+              </div>
+              <div className="pointer-events-none absolute -right-5 -bottom-10 text-[150px] opacity-15">🏏</div>
+            </div>
 
+            <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
+              <SectionTitle title="FEATURED VIDEOS" href="/videos" />
+              {featuredVideos.length === 0 ? (
+                <div className="p-5 text-center">
+                  <div className="text-3xl">🎬</div>
+                  <p className="mt-2 text-xs font-bold text-gray-700">Cricket videos coming here</p>
+                  <p className="mt-1 text-[10px] text-gray-500">Published videos will appear automatically.</p>
+                </div>
+              ) : (
+                <div className="grid gap-3 p-3 sm:grid-cols-2">
+                  {featuredVideos.map((video) => {
+                    const embed = youtubeEmbed(video.videoUrl || "");
+                    return (
+                      <div key={video.id} className="min-w-0">
+                        {embed ? (
+                          <iframe width="640" height="360" loading="lazy" src={embed} title={video.title || "Cricket video"} className="aspect-video w-full rounded bg-gray-100" allowFullScreen />
+                        ) : video.imageUrl ? (
+                          <img src={video.imageUrl} alt={video.title || "Cricket video"} width={640} height={360} loading="lazy" decoding="async" className="aspect-video w-full rounded object-cover" />
+                        ) : (
+                          <div className="flex aspect-video items-center justify-center rounded bg-[#edf5ef] text-4xl">▶️</div>
+                        )}
+                        <h3 className="mt-2 text-xs font-black text-gray-800">{video.title || "Royal Cricket Video"}</h3>
+                        <p className="mt-1 text-[10px] text-gray-500">{video.description || "Watch Royal Cricket Bedauli."}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
+              <SectionTitle title="UPCOMING MATCHES" href="/matches" />
+              {upcomingMatches.length === 0 ? (
+                <p className="p-4 text-xs text-gray-500">No upcoming matches scheduled.</p>
+              ) : upcomingMatches.slice(0, 5).map((match) => (
+                <div key={match.id} className="flex items-center justify-between gap-3 border-b p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-black">{match.teamA || "Team A"} vs {match.teamB || "Team B"}</p>
+                    <p className="mt-1 text-[10px] text-gray-500">{match.matchDate || "Date not announced"} • {match.venue || "Bedauli"}</p>
+                  </div>
+                  <span className="shrink-0 rounded bg-yellow-100 px-2 py-1 text-[9px] font-black text-yellow-800">UPCOMING</span>
+                </div>
+              ))}
+            </section>
+
+            <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
+              <SectionTitle title="RECENT RESULTS" href="/scorecards" />
+              {completedMatches.length === 0 ? (
+                <p className="p-4 text-xs text-gray-500">Completed match results will appear here.</p>
+              ) : completedMatches.slice(0, 5).map((match) => (
+                <div key={match.id} className="flex items-center justify-between gap-3 border-b p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-black">{match.teamA || "Team A"} vs {match.teamB || "Team B"}</p>
+                    <p className="mt-1 text-[10px] text-[#007a5e]">{match.result || match.winner || "Match completed"}</p>
+                  </div>
+                  <Link href="/scorecards" className="shrink-0 text-[10px] font-black text-[#007a5e]">SCORECARD →</Link>
+                </div>
+              ))}
+            </section>
+          </section>
 
           <aside className="space-y-4">
             <section className="overflow-hidden rounded-lg border bg-white shadow-sm">

@@ -1,0 +1,91 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+
+type ClubInfo = {
+  name: string;
+  tagline: string;
+  location: string;
+  ground: string;
+  founded: string;
+  president: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  about: string;
+  logo: string;
+  facebook: string;
+  youtube: string;
+  instagram: string;
+};
+
+const DEFAULT_CLUB: ClubInfo = {
+  name: "ROYAL CRICKET BEDAULI",
+  tagline: "Pride of Bedauli · Kapilvastu Cricket",
+  location: "Bedauli, Kapilvastu, Nepal",
+  ground: "Bedauli Cricket Ground",
+  founded: "2020",
+  president: "",
+  phone: "",
+  whatsapp: "",
+  email: "",
+  about: "Royal Cricket Bedauli is the official cricket club and live tournament platform of Bedauli, Kapilvastu, Nepal.",
+  logo: "",
+  facebook: "",
+  youtube: "",
+  instagram: "",
+};
+
+function compressLogo(file: File, size = 220): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const m = Math.min(img.width, img.height);
+        c.getContext("2d")?.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, size, size);
+        resolve(c.toDataURL("image/jpeg", 0.8));
+      };
+      img.src = String(ev.target?.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function ClubInformationAdminPage() {
+  const [info, setInfo] = useState<ClubInfo>(DEFAULT_CLUB);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState("");
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, "settings", "clubInfo"), (snap) => {
+      if (snap.exists()) {
+        setInfo({ ...DEFAULT_CLUB, ...(snap.data() as Partial<ClubInfo>) });
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  function updateField<K extends keyof ClubInfo>(key: K, value: ClubInfo[K]) {
+    setInfo((prev) => ({ ...prev, [key]: value }));
+    if (savedMsg) setSavedMsg("");
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setSavedMsg("");
+    try {
+      await setDoc(doc(db, "settings", "clubInfo"), { ...info, updatedAt: Date.now() }, { merge: true });
+      setSavedMsg("Club Information successfully save ho gayi!");
+    } catch {
+      alert("Save nahi ho saka. Dobara try karein.");
+    } finally {
+      setSaving(false);
+    }
+  }
