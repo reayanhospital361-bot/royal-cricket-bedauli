@@ -74,6 +74,7 @@ export default function PublicLiveScore() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<FilterType>("All");
+  const [scorecardInnings, setScorecardInnings] = useState<Record<string, number>>({});
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
@@ -233,8 +234,9 @@ export default function PublicLiveScore() {
             const firstInnings = m.inningsScores?.["1"];
             const secondInnings = m.inningsScores?.["2"];
 
+            const selectedInnings = scorecardInnings[m.id] || innings;
             const history = (m.scoreHistory || []).filter(
-              (ball) => (ball.innings || 1) === innings
+              (ball) => Number(ball.innings || 1) === selectedInnings
             );
 
             const battingStats: Record<string, {
@@ -525,7 +527,29 @@ export default function PublicLiveScore() {
                         )}
                       </div>
 
-                      {history.length > 0 && (
+                      {m.status !== "Upcoming" && (
+                    <div className="mt-4 rounded-xl border border-green-200 bg-white p-3">
+                      <p className="mb-3 text-sm font-black text-green-900">SELECT INNINGS SCORECARD</p>
+                      <div className="flex flex-wrap gap-2">
+                        {[1, 2].map((number) => (
+                          <button
+                            key={number}
+                            type="button"
+                            onClick={() => setScorecardInnings((prev) => ({ ...prev, [m.id]: number }))}
+                            className={`rounded-lg px-5 py-3 text-sm font-black ${
+                              selectedInnings === number
+                                ? "bg-green-800 text-white"
+                                : "border border-green-200 bg-green-50 text-green-900"
+                            }`}
+                          >
+                            {number === 1 ? "1st Innings" : "2nd Innings"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {history.length > 0 && (
                         <section className="mt-4 space-y-4">
                           <div className="overflow-hidden rounded-xl border border-green-200">
                             <div className="bg-green-800 px-4 py-3 text-sm font-black text-white">
