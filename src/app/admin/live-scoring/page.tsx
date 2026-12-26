@@ -35,6 +35,7 @@ type Match = {
   teamAPlayers: string[];
   teamBPlayers: string[];
   status: string;
+  playerOfMatch?: string;
   overs?: number;
   liveScore?: Score;
   livePlayers?: {
@@ -92,6 +93,7 @@ export default function LiveScoringPage() {
   const [showFullScorecard, setShowFullScorecard] = useState(false);
   const [scorecardInnings, setScorecardInnings] = useState(1);
   const [toast, setToast] = useState("");
+  const [playerOfMatch, setPlayerOfMatch] = useState("");
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -138,6 +140,24 @@ export default function LiveScoringPage() {
 
   const history = selectedMatch?.scoreHistory || [];
 
+  const currentInningsHistory = history.filter(
+    (item) => item.innings === score.innings
+  );
+
+  const lastWicketIndex = currentInningsHistory
+    .map((item, index) => item.wicket ? index : -1)
+    .filter((index) => index >= 0)
+    .pop() ?? -1;
+
+  const partnershipHistory = currentInningsHistory.slice(lastWicketIndex + 1);
+
+  const currentPartnership = {
+    runs: partnershipHistory.reduce(
+      (sum, item) => sum + (Number(item.runs) || 0), 0
+    ),
+    balls: partnershipHistory.filter((item) => item.legal === true).length,
+  };
+
   const dismissedPlayers = history
     .filter((item) => item.innings === score.innings && item.wicket)
     .map((item) => item.dismissedPlayer)
@@ -161,6 +181,7 @@ export default function LiveScoringPage() {
     };
 
     setSelectedId(id);
+    setPlayerOfMatch(match?.playerOfMatch || "");
     setBattingTeam(
       match?.currentBattingTeam ||
       (restoredScore.innings === 2 ? "B" : "A")
@@ -171,6 +192,39 @@ export default function LiveScoringPage() {
     setBowler(match?.livePlayers?.bowler || "");
     setDismissedPlayer("");
     setMessage("");
+  }
+
+  async function savePlayerOfMatch() {
+    if (!selectedId || !selectedMatch || !playerOfMatch) {
+      setMessage("Player select karein.");
+      return;
+    }
+
+    if (selectedMatch.status !== "Completed") {
+      setMessage("Match complete hone ke baad select karein.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, "matches", selectedId), {
+        playerOfMatch,
+        updatedAt: serverTimestamp(),
+      });
+      await publishMatch(selectedId);
+
+      setMatches((previous) =>
+        previous.map((match) =>
+          match.id === selectedId ? { ...match, playerOfMatch } : match
+        )
+      );
+      setMessage("Player of the Match saved successfully!");
+    } catch (error) {
+      console.error(error);
+      setMessage("Player of the Match save nahi hua.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function startSecondInnings() {
@@ -891,6 +945,44 @@ export default function LiveScoringPage() {
             </div>
 
             <div className="rounded-3xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_8px_28px_rgba(15,35,70,0.09)]">
+              {selectedMatch.status === "Completed" && (
+                <div className="mb-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+                  <h3 className="mb-3 font-bold text-[#007a5e]">Player of the Match</h3>
+                  <select
+                    value={playerOfMatch}
+                    onChange={(e) => setPlayerOfMatch(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-slate-900"
+                  >
+                    <option value="">Select Player</option>
+                    {[...(selectedMatch.teamAPlayers || []), ...(selectedMatch.teamBPlayers || [])].map((player) => (
+                      <option key={player} value={player}>{player}</option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={savePlayerOfMatch}
+                    disabled={saving || !playerOfMatch}
+                    className="mt-3 w-full rounded-xl bg-[#ffd43b] p-3 font-black text-[#102a43] disabled:opacity-50"
+                  >
+                    Save Player of the Match
+                  </button>
+                </div>
+              )}
+
+              <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                <h3 className="font-bold text-[#007a5e]">Current Partnership</h3>
+                <div className="mt-2 flex items-center justify-between">
+                  <span className="text-sm text-slate-600">
+                    {striker || "Batsman 1"} & {nonStriker || "Batsman 2"}
+                  </span>
+                  <strong className="text-xl text-slate-900">
+                    {currentPartnership.runs} ({currentPartnership.balls})
+                  </strong>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Runs (Balls) since the last wicket
+                </p>
+              </div>
+
               <h3 className="mb-4 text-xl font-bold text-[#007a5e]">Runs</h3>
               <div className="grid grid-cols-3 gap-3">
                 {[0, 1, 2, 3, 4, 5, 6].map((run) => (
