@@ -14,6 +14,7 @@ const links = [
   ["Scorecards", "/scorecards"],
   ["Records", "/records"],
   ["Videos", "/videos"],
+  ["Club Info", "/club-info"],
   ["News", "/news"],
 ];
 
