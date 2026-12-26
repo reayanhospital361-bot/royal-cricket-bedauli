@@ -469,35 +469,9 @@ export default function Home() {
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
-              <SectionTitle title="TOP RUN SCORERS" href="/records" />
-              {topRuns.length === 0 ? (
-                <p className="p-4 text-xs text-gray-500">Player batting records will appear after scoring.</p>
-              ) : topRuns.map(([player, runs], index) => (
-                <div key={player} className="flex items-center justify-between border-b p-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e6f4ec] text-[10px] font-black text-[#007a5e]">{index + 1}</span>
-                    <span className="truncate text-xs font-bold text-gray-700">{player}</span>
-                  </div>
-                  <strong className="text-xs text-[#007a5e]">{runs} Runs</strong>
-                </div>
-              ))}
-            </section>
+            
 
-            <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
-              <SectionTitle title="TOP WICKET TAKERS" href="/records" />
-              {topWickets.length === 0 ? (
-                <p className="p-4 text-xs text-gray-500">Bowling records will appear after scoring.</p>
-              ) : topWickets.map(([player, wickets], index) => (
-                <div key={player} className="flex items-center justify-between border-b p-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#fff4d8] text-[10px] font-black text-[#a36a00]">{index + 1}</span>
-                    <span className="truncate text-xs font-bold text-gray-700">{player}</span>
-                  </div>
-                  <strong className="text-xs text-[#a36a00]">{wickets} Wkts</strong>
-                </div>
-              ))}
-            </section>
+            
 
             <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
               <SectionTitle title="EXPLORE ROYAL CRICKET" href="/services" />
