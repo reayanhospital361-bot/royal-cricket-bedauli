@@ -1,360 +1,314 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { auth, db } from "@/lib/firebase";
-import { onAuthStateChanged } from "firebase/auth";
-import {
-  addDoc, collection, deleteDoc, doc, onSnapshot,
-  orderBy, query, serverTimestamp, setDoc
-} from "firebase/firestore";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { addDoc, collection, deleteDoc, doc, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
-type Team = {
+type TeamDoc = {
   id: string;
   name: string;
-  players: string[];
+  shortName?: string;
+  logo?: string;
+  captain?: string;
+  city?: string;
+  createdAt?: number;
 };
 
+type PlayerDoc = {
+  id: string;
+  name: string;
+  teamName?: string;
+  role?: string;
+  battingStyle?: string;
+  bowlingStyle?: string;
+  jerseyNo?: string;
+  photo?: string;
+  createdAt?: number;
+};
 
-async function compressPlayerPhoto(file: File): Promise<string> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Please select an image file.");
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error("Photo 10 MB se chhoti honi chahiye.");
-  }
-
-  const url = URL.createObjectURL(file);
-
-  try {
-    const image = new Image();
-    image.src = url;
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("Photo open nahi hui."));
-    });
-
-    async function makeBlob(maxSize: number, quality: number): Promise<Blob> {
-      const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Photo compression failed.");
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-      return await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (blob) => blob ? resolve(blob) : reject(new Error("Photo compression failed.")),
-          "image/jpeg",
-          quality
-        );
-      });
-    }
-
-    let blob = await makeBlob(640, 0.65);
-    if (blob.size > 450 * 1024) blob = await makeBlob(480, 0.5);
-    if (blob.size > 700 * 1024) {
-      throw new Error("Photo bahut badi hai. Chhoti photo select karein.");
-    }
-
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error("Photo read nahi hui."));
-      reader.readAsDataURL(blob);
-    });
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+function compressSquare(file: File, size = 200): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const m = Math.min(img.width, img.height);
+        c.getContext("2d")?.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, size, size);
+        resolve(c.toDataURL("image/jpeg", 0.75));
+      };
+      img.src = String(ev.target?.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
-export default function TeamsPage() {
-  const router = useRouter();
-  const [loading, setLoading] = useState(true);
+export default function TeamsPlayersAdminPage() {
+  const [teams, setTeams] = useState<TeamDoc[]>([]);
+  const [players, setPlayers] = useState<PlayerDoc[]>([]);
+  const [tab, setTab] = useState<"teams" | "players">("teams");
   const [saving, setSaving] = useState(false);
-  const [teamName, setTeamName] = useState("");
-  const [playersText, setPlayersText] = useState("");
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [message, setMessage] = useState("");
 
-  const [editing, setEditing] = useState<{
-    teamId: string; index: number; name: string;
-  } | null>(null);
-  const [role, setRole] = useState("Player");
-  const [jersey, setJersey] = useState("");
-  const [photo, setPhoto] = useState("");
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [removingPhoto, setRemovingPhoto] = useState(false);
+  // Team Form
+  const [tName, setTName] = useState("");
+  const [tShort, setTShort] = useState("");
+  const [tCaptain, setTCaptain] = useState("");
+  const [tCity, setTCity] = useState("Bedauli");
+  const [tLogo, setTLogo] = useState("");
+
+  // Player Form
+  const [pName, setPName] = useState("");
+  const [pTeam, setPTeam] = useState("");
+  const [pRole, setPRole] = useState("All-Rounder");
+  const [pBat, setPBat] = useState("Right-Hand Bat");
+  const [pBowl, setPBowl] = useState("Right-Arm Medium");
+  const [pJersey, setPJersey] = useState("");
+  const [pPhoto, setPPhoto] = useState("");
+
+  // Filters
+  const [filterTeam, setFilterTeam] = useState("ALL");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
-    let unsubscribeTeams: (() => void) | undefined;
-
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        router.push("/admin");
-        return;
-      }
-
-      const q = query(collection(db, "teams"), orderBy("createdAt", "desc"));
-      unsubscribeTeams = onSnapshot(q, (snapshot) => {
-        setTeams(snapshot.docs.map((item) => ({
-          id: item.id,
-          ...(item.data() as Omit<Team, "id">),
-        })));
-        setLoading(false);
-      }, (error) => {
-        console.error(error);
-        setMessage("Teams load nahi hue. Firestore Rules check karein.");
-        setLoading(false);
-      });
+    const u1 = onSnapshot(collection(db, "teams"), (snap) => {
+      setTeams(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as TeamDoc).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
     });
+    const u2 = onSnapshot(collection(db, "players"), (snap) => {
+      setPlayers(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PlayerDoc).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
+    });
+    return () => { u1(); u2(); };
+  }, []);
 
-    return () => {
-      unsubscribeAuth();
-      unsubscribeTeams?.();
-    };
-  }, [router]);
+  const filteredPlayers = useMemo(() => {
+    return players.filter((p) => {
+      const matchTeam = filterTeam === "ALL" || p.teamName === filterTeam;
+      const matchSearch = !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase());
+      return matchTeam && matchSearch;
+    });
+  }, [players, filterTeam, search]);
 
-  async function saveTeam(e: React.FormEvent<HTMLFormElement>) {
+  async function handleAddTeam(e: React.FormEvent) {
     e.preventDefault();
-    setMessage("");
-
-    const players = playersText.split("\n")
-      .map((name) => name.trim()).filter(Boolean);
-
-    if (!teamName.trim()) {
-      setMessage("Team ka naam likhein.");
-      return;
-    }
-    if (players.length !== 11) {
-      setMessage("Exactly 11 players ke naam likhein.");
-      return;
-    }
-    if (new Set(players.map((name) => name.toLowerCase())).size !== 11) {
-      setMessage("Duplicate player name allowed nahi hai.");
-      return;
-    }
-
+    if (!tName.trim()) return;
+    setSaving(true);
     try {
-      setSaving(true);
       await addDoc(collection(db, "teams"), {
-        name: teamName.trim(),
-        players,
-        createdAt: serverTimestamp(),
+        name: tName.trim(),
+        shortName: (tShort.trim() || tName.trim().slice(0, 3)).toUpperCase(),
+        captain: tCaptain.trim(),
+        city: tCity.trim(),
+        logo: tLogo,
+        createdAt: Date.now(),
       });
-      setTeamName("");
-      setPlayersText("");
-      setMessage("Team successfully saved!");
-    } catch (error) {
-      console.error(error);
-      setMessage("Team save nahi hui. Firestore Rules check karein.");
+      setTName(""); setTShort(""); setTCaptain(""); setTLogo("");
+    } catch {
+      alert("Team save nahi ho saki.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function openPlayerEditor(team: Team, index: number) {
-    const name = team.players[index];
-    setEditing({ teamId: team.id, index, name });
-    setPhotoFile(null);
-    setRemovingPhoto(false);
-    setRole("Player");
-    setJersey("");
-    setPhoto("");
-
-    try {
-      const profileId = `${team.id}-${index}`;
-      const snap = await import("firebase/firestore").then(({ getDoc }) =>
-        getDoc(doc(db, "playerProfiles", profileId))
-      );
-      if (snap.exists()) {
-        const data = snap.data();
-        setRole(data.role || "Player");
-        setJersey(data.jerseyNumber || "");
-        setPhoto(data.photo || "");
-      }
-    } catch (error) {
-      console.error(error);
-      setMessage("Player details load nahi hue.");
-    }
+  async function handleDeleteTeam(id: string) {
+    if (!confirm("Team delete karni hai?")) return;
+    await deleteDoc(doc(db, "teams", id));
   }
 
-  async function savePlayerProfile() {
-    if (!editing) return;
-
+  async function handleAddPlayer(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pName.trim()) return;
+    setSaving(true);
     try {
-      setSaving(true);
-      setMessage("");
-
-      const profileId = `${editing.teamId}-${editing.index}`;
-      let photoUrl = removingPhoto ? "" : photo;
-
-      if (photoFile) {
-        photoUrl = await compressPlayerPhoto(photoFile);
-      }
-
-      await setDoc(doc(db, "playerProfiles", profileId), {
-        teamId: editing.teamId,
-        playerIndex: editing.index,
-        name: editing.name,
-        role: role.trim() || "Player",
-        jerseyNumber: jersey.trim(),
-        photo: photoUrl,
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
-
-      setPhoto(photoUrl);
-      setPhotoFile(null);
-      setRemovingPhoto(false);
-      setMessage("Player profile successfully updated!");
-      setEditing(null);
-    } catch (error: any) {
-      console.error("PLAYER PROFILE SAVE ERROR:", error);
-      setMessage(
-        `Save Error: ${error?.code || "unknown"} - ${error?.message || "Unknown error"}`
-      );
+      await addDoc(collection(db, "players"), {
+        name: pName.trim(),
+        teamName: pTeam || "Unassigned",
+        role: pRole,
+        battingStyle: pBat,
+        bowlingStyle: pBowl,
+        jerseyNo: pJersey.trim(),
+        photo: pPhoto,
+        createdAt: Date.now(),
+      });
+      setPName(""); setPJersey(""); setPPhoto("");
+    } catch {
+      alert("Player save nahi ho saka.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function removeTeam(id: string) {
-    if (!confirm("Kya aap is team ko delete karna chahte hain?")) return;
-    try {
-      await deleteDoc(doc(db, "teams", id));
-      setMessage("Team deleted successfully.");
-    } catch (error) {
-      console.error(error);
-      setMessage("Delete nahi hua. Firestore Rules check karein.");
-    }
-  }
-
-  if (loading) {
-    return <main className="min-h-screen bg-green-950 p-6 text-white">Loading Teams...</main>;
+  async function handleDeletePlayer(id: string) {
+    if (!confirm("Player delete karna hai?")) return;
+    await deleteDoc(doc(db, "players", id));
   }
 
   return (
-    <main className="min-h-screen bg-green-950 p-5 text-white">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-yellow-500 pb-5">
-        <div>
-          <h1 className="text-2xl font-black text-yellow-400">ROYAL CRICKET BEDAULI</h1>
-          <p className="text-gray-300">Teams & Players Management</p>
+    <main className="min-h-screen bg-slate-950 pb-16 text-white">
+      <header className="sticky top-0 z-30 border-b border-emerald-500/30 bg-gradient-to-r from-[#005a45] via-[#007a5e] to-[#0b2a5b] px-4 py-3 shadow-lg">
+        <div className="mx-auto flex max-w-5xl items-center justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-300">ROYAL CRICKET BEDAULI</p>
+            <h1 className="text-base font-black text-white">🛡️ Teams & Players Management</h1>
+          </div>
+          <span className="rounded-full bg-yellow-400 px-3 py-1 text-xs font-black text-slate-950">Admin</span>
         </div>
-        <button onClick={() => router.push("/admin/dashboard")}
-          className="rounded-lg bg-yellow-400 px-4 py-2 font-bold text-green-950">
-          Dashboard
-        </button>
       </header>
 
-      <section className="mb-7 rounded-2xl border border-yellow-500/40 bg-green-900 p-5">
-        <h2 className="mb-4 text-xl font-bold text-yellow-300">Add New Team</h2>
-        <form onSubmit={saveTeam} className="space-y-4">
-          <div>
-            <label className="mb-2 block font-semibold">Team Name</label>
-            <input value={teamName} onChange={(e) => setTeamName(e.target.value)}
-              placeholder="Enter team name"
-              className="w-full rounded-lg bg-white p-3 text-black" />
+      <div className="mx-auto max-w-5xl space-y-4 px-3 pt-4">
+        {/* KPI Cards */}
+        <section className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-2xl border border-emerald-500/30 bg-slate-900 p-3.5">
+            <p className="text-[11px] font-bold uppercase text-emerald-400">Total Teams</p>
+            <p className="mt-1 text-2xl font-black text-white">{teams.length}</p>
           </div>
-          <div>
-            <label className="mb-2 block font-semibold">Players (Exactly 11, one name per line)</label>
-            <textarea value={playersText} onChange={(e) => setPlayersText(e.target.value)}
-              rows={11} placeholder={"Player 1\nPlayer 2\nPlayer 3\n..."}
-              className="w-full rounded-lg bg-white p-3 text-black" />
-          </div>
-          <button type="submit" disabled={saving}
-            className="w-full rounded-lg bg-yellow-400 p-3 font-bold text-green-950 disabled:opacity-50">
-            {saving ? "Saving..." : "Save Team"}
-          </button>
-        </form>
-      </section>
-
-      {message && (
-        <p className="mb-5 rounded-lg bg-green-800 p-3 text-yellow-200">{message}</p>
-      )}
-
-      {editing && (
-        <section className="mb-7 rounded-2xl border border-yellow-400 bg-green-900 p-5">
-          <h2 className="mb-1 text-xl font-black text-yellow-300">Edit Player Profile</h2>
-          <p className="mb-4 text-sm text-green-100">{editing.name}</p>
-
-          {photo && !removingPhoto && (
-            <img src={photo} alt="Player" className="mb-3 h-28 w-28 rounded-xl border-2 border-yellow-300 object-cover" />
-          )}
-
-          <label className="mb-2 block font-semibold">Player Photo</label>
-          <input type="file" accept="image/*"
-            onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-            className="mb-3 block w-full rounded-lg bg-white p-2 text-black" />
-
-          {photoFile && <p className="mb-2 text-sm text-yellow-200">{photoFile.name}</p>}
-
-          {photo && !removingPhoto && (
-            <button type="button" onClick={() => setRemovingPhoto(true)}
-              className="mb-4 rounded-lg bg-red-600 px-3 py-2 text-sm font-bold">
-              Remove Current Photo
-            </button>
-          )}
-          {removingPhoto && (
-            <p className="mb-3 text-sm text-yellow-200">Photo will be removed from profile.</p>
-          )}
-
-          <label className="mb-2 block font-semibold">Playing Role</label>
-          <select value={role} onChange={(e) => setRole(e.target.value)}
-            className="mb-4 w-full rounded-lg bg-white p-3 text-black">
-            {["Player", "Batsman", "Bowler", "All-Rounder", "Wicket-Keeper", "Captain", "Wicket-Keeper Batsman"].map((item) =>
-              <option key={item} value={item}>{item}</option>
-            )}
-          </select>
-
-          <label className="mb-2 block font-semibold">Jersey Number</label>
-          <input value={jersey} onChange={(e) => setJersey(e.target.value)}
-            placeholder="Enter jersey number"
-            className="mb-4 w-full rounded-lg bg-white p-3 text-black" />
-
-          <div className="flex flex-wrap gap-3">
-            <button onClick={savePlayerProfile} disabled={saving}
-              className="rounded-lg bg-yellow-400 px-5 py-3 font-black text-green-950 disabled:opacity-50">
-              {saving ? "Saving..." : "Save Player Profile"}
-            </button>
-            <button onClick={() => setEditing(null)}
-              className="rounded-lg bg-gray-200 px-5 py-3 font-bold text-gray-900">
-              Cancel
-            </button>
+          <div className="rounded-2xl border border-yellow-500/30 bg-slate-900 p-3.5">
+            <p className="text-[11px] font-bold uppercase text-yellow-400">Total Players</p>
+            <p className="mt-1 text-2xl font-black text-yellow-300">{players.length}</p>
           </div>
         </section>
-      )}
 
-      <section>
-        <h2 className="mb-4 text-xl font-bold text-yellow-300">Saved Teams ({teams.length})</h2>
-        {teams.length === 0 ? (
-          <p className="rounded-xl bg-green-900 p-4 text-gray-300">Abhi koi team save nahi hai.</p>
-        ) : (
-          <div className="space-y-4">
-            {teams.map((team) => (
-              <div key={team.id} className="rounded-xl border border-green-700 bg-green-900 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <h3 className="text-lg font-bold text-yellow-300">{team.name}</h3>
-                  <button onClick={() => removeTeam(team.id)}
-                    className="rounded-lg bg-red-600 px-3 py-2 text-sm font-bold">Delete Team</button>
+        {/* Switch Tabs */}
+        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-slate-900 p-1.5">
+          <button
+            type="button"
+            onClick={() => setTab("teams")}
+            className={`rounded-xl py-2.5 text-xs font-black ${tab === "teams" ? "bg-emerald-600 text-white" : "text-slate-400"}`}
+          >
+            🛡️ Teams ({teams.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("players")}
+            className={`rounded-xl py-2.5 text-xs font-black ${tab === "players" ? "bg-emerald-600 text-white" : "text-slate-400"}`}
+          >
+            🏏 Players ({players.length})
+          </button>
+        </div>
+
+        {/* TEAMS TAB */}
+        {tab === "teams" && (
+          <section className="space-y-4">
+            <form onSubmit={handleAddTeam} className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+              <h2 className="text-sm font-black text-emerald-400">+ Add New Team</h2>
+              <div className="flex items-center gap-3">
+                <label className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-emerald-500/60 bg-slate-950 text-xs font-bold text-emerald-300">
+                  {tLogo ? <img src={tLogo} alt="Logo" className="h-full w-full object-cover" /> : "📷 Logo"}
+                  <input type="file" accept="image/*" onChange={async (e) => e.target.files?.[0] && setTLogo(await compressSquare(e.target.files[0], 180))} className="hidden" />
+                </label>
+                <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                  <input type="text" value={tName} onChange={(e) => setTName(e.target.value)} placeholder="Team Name *" required className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                  <input type="text" value={tShort} onChange={(e) => setTShort(e.target.value)} placeholder="Short Name (RCB)" maxLength={4} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm uppercase text-white" />
+                  <input type="text" value={tCaptain} onChange={(e) => setTCaptain(e.target.value)} placeholder="Captain Name" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                  <input type="text" value={tCity} onChange={(e) => setTCity(e.target.value)} placeholder="Village / City" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
                 </div>
-                <p className="mt-2 text-sm text-gray-300">{team.players?.length || 0} Players</p>
-                <ol className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {team.players?.map((player, index) => (
-                    <li key={index} className="flex items-center justify-between gap-2 rounded-lg bg-green-800 p-3">
-                      <span>{index + 1}. {player}</span>
-                      <button onClick={() => openPlayerEditor(team, index)}
-                        className="shrink-0 rounded-lg bg-yellow-400 px-3 py-2 text-xs font-black text-green-950">
-                        Edit Profile
-                      </button>
-                    </li>
-                  ))}
-                </ol>
               </div>
-            ))}
-          </div>
+              <button type="submit" disabled={saving} className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50">
+                {saving ? "Saving..." : "Save Team"}
+              </button>
+            </form>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {teams.map((t) => {
+                const count = players.filter((p) => p.teamName === t.name).length;
+                return (
+                  <div key={t.id} className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900 p-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-emerald-500/40 bg-slate-950 text-xs font-black text-emerald-300">
+                        {t.logo ? <img src={t.logo} alt={t.name} className="h-full w-full object-cover" /> : t.shortName || "TM"}
+                      </div>
+                      <div>
+                        <p className="text-sm font-black text-white">{t.name}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {t.captain ? `C: ${t.captain} · ` : ""}{count} Players
+                        </p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => handleDeleteTeam(t.id)} className="rounded-lg bg-red-950/70 px-2.5 py-1.5 text-xs font-bold text-red-400">
+                      Delete
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
-      </section>
+
+        {/* PLAYERS TAB */}
+        {tab === "players" && (
+          <section className="space-y-4">
+            <form onSubmit={handleAddPlayer} className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+              <h2 className="text-sm font-black text-yellow-300">+ Add New Player (Auto POTM Photo Sync)</h2>
+              <div className="flex items-center gap-3">
+                <label className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-yellow-400/60 bg-slate-950 text-xs font-bold text-yellow-300">
+                  {pPhoto ? <img src={pPhoto} alt="Player" className="h-full w-full object-cover" /> : "📷 Photo"}
+                  <input type="file" accept="image/*" onChange={async (e) => e.target.files?.[0] && setPPhoto(await compressSquare(e.target.files[0], 180))} className="hidden" />
+                </label>
+                <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                  <input type="text" value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Player Full Name *" required className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                  <select value={pTeam} onChange={(e) => setPTeam(e.target.value)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                    <option value="">Select Team</option>
+                    {teams.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
+                  </select>
+                  <select value={pRole} onChange={(e) => setPRole(e.target.value)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                    <option>Batsman</option>
+                    <option>Bowler</option>
+                    <option>All-Rounder</option>
+                    <option>Wicket-Keeper</option>
+                  </select>
+                  <input type="text" value={pJersey} onChange={(e) => setPJersey(e.target.value)} placeholder="Jersey No. (e.g. 7)" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                  <select value={pBat} onChange={(e) => setPBat(e.target.value)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200">
+                    <option>Right-Hand Bat</option>
+                    <option>Left-Hand Bat</option>
+                  </select>
+                  <select value={pBowl} onChange={(e) => setPBowl(e.target.value)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200">
+                    <option>Right-Arm Medium</option>
+                    <option>Right-Arm Fast</option>
+                    <option>Right-Arm Spin</option>
+                    <option>Left-Arm Pace</option>
+                    <option>Left-Arm Spin</option>
+                    <option>None</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" disabled={saving} className="w-full rounded-xl bg-yellow-400 py-2.5 text-xs font-black text-slate-950 hover:bg-yellow-300 disabled:opacity-50">
+                {saving ? "Saving..." : "Save Player"}
+              </button>
+            </form>
+
+            {/* Search & Team Filter */}
+            <div className="grid grid-cols-2 gap-2">
+              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 Search player..." className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white" />
+              <select value={filterTeam} onChange={(e) => setFilterTeam(e.target.value)} className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white">
+                <option value="ALL">All Teams</option>
+                {teams.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
+              </select>
+            </div>
+
+            {/* Players List */}
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {filteredPlayers.map((p) => (
+                <div key={p.id} className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900 p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-yellow-400/50 bg-slate-950 text-sm font-black text-yellow-300">
+                      {p.photo ? <img src={p.photo} alt={p.name} className="h-full w-full object-cover" /> : p.name.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="text-sm font-black text-white">
+                        {p.name} {p.jerseyNo ? <span className="text-xs text-yellow-300">#{p.jerseyNo}</span> : null}
+                      </p>
+                      <p className="text-[11px] text-emerald-400">{p.teamName || "Unassigned"} · {p.role}</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => handleDeletePlayer(p.id)} className="rounded-lg bg-red-950/70 px-2.5 py-1.5 text-xs font-bold text-red-400">
+                    Delete
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </main>
   );
 }
