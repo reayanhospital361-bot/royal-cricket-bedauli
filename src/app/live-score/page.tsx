@@ -295,6 +295,55 @@ export default function PublicLiveScore() {
             const battingRows = Object.entries(battingStats);
             const bowlingRows = Object.entries(bowlingStats);
 
+            const commentaryItems = history.map((ball, index) => {
+              const batter = ball.striker || "Batter";
+              const bowler = ball.bowler || "Bowler";
+              const batterRuns = Number(ball.batterRuns || 0);
+              const extraRuns = Number(ball.extraRuns || 0);
+              const totalRuns = Number(ball.runs || 0) + extraRuns;
+              const extraType = String(ball.extraType || ball.extrasType || "");
+              let description = `${batter} scored ${totalRuns} run${totalRuns === 1 ? "" : "s"}`;
+
+              if (ball.wicket) {
+                description = `WICKET! ${ball.dismissedPlayer || batter} dismissed (${ball.wicketType || "Wicket"})`;
+              } else if (batterRuns === 6) {
+                description = `SIX! ${batter} smashed it over the boundary`;
+              } else if (batterRuns === 4) {
+                description = `FOUR! ${batter} finds the boundary`;
+              } else if (extraRuns > 0) {
+                description = `${extraType || "Extra"} · ${totalRuns} run${totalRuns === 1 ? "" : "s"}`;
+              } else if (totalRuns === 0) {
+                description = `Dot ball · ${batter}`;
+              }
+
+              return {
+                id: index,
+                batter,
+                bowler,
+                totalRuns,
+                description,
+                over: ball.legal
+                  ? `${Math.floor(history.slice(0, index + 1).filter((b) => b.legal).length / 6)}.${history.slice(0, index + 1).filter((b) => b.legal).length % 6}`
+                  : "Extra",
+                wicket: Boolean(ball.wicket),
+                boundary: batterRuns === 4 || batterRuns === 6,
+              };
+            });
+
+            const commentaryOvers: { over: string; items: typeof commentaryItems }[] = [];
+            commentaryItems.forEach((item) => {
+              const overNumber = item.over === "Extra"
+                ? Math.max(0, Math.ceil(Number(history.slice(0, item.id + 1).filter((b) => b.legal).length) / 6))
+                : Math.floor(Number(item.over.split(".")[0]));
+              const label = `Over ${overNumber + 1}`;
+              let group = commentaryOvers.find((entry) => entry.over === label);
+              if (!group) {
+                group = { over: label, items: [] };
+                commentaryOvers.push(group);
+              }
+              group.items.push(item);
+            });
+
             const target =
               innings === 2 && firstInnings
                 ? (firstInnings.runs || 0) + 1
@@ -474,6 +523,48 @@ export default function PublicLiveScore() {
                           </div>
                         )}
                       </div>
+
+                      {commentaryItems.length > 0 && (
+                        <section className="mt-4 overflow-hidden rounded-xl border border-green-200 bg-white">
+                          <div className="bg-green-800 px-4 py-3 text-sm font-black text-white">
+                            BALL-BY-BALL COMMENTARY
+                          </div>
+                          <div className="space-y-4 p-4">
+                            {commentaryOvers.map((over) => (
+                              <div key={over.over}>
+                                <h3 className="mb-3 border-b border-green-100 pb-2 text-sm font-black text-green-900">
+                                  {over.over}
+                                </h3>
+                                <div className="space-y-3">
+                                  {over.items.map((item) => (
+                                    <div key={item.id} className="flex items-start gap-3">
+                                      <span className={`flex h-9 min-w-9 items-center justify-center rounded-full text-xs font-black ${
+                                        item.wicket
+                                          ? "bg-red-100 text-red-700"
+                                          : item.boundary
+                                            ? "bg-yellow-100 text-green-900"
+                                            : "bg-green-100 text-green-900"
+                                      }`}>
+                                        {item.wicket ? "W" : item.totalRuns}
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <p className={`text-sm font-bold ${
+                                          item.wicket ? "text-red-700" : "text-green-950"
+                                        }`}>
+                                          {item.description}
+                                        </p>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                          {item.bowler} to {item.batter}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
 
                       {history.length > 0 && (
                         <section className="mt-4 space-y-4">
