@@ -524,48 +524,6 @@ export default function PublicLiveScore() {
                         )}
                       </div>
 
-                      {commentaryItems.length > 0 && (
-                        <section className="mt-4 overflow-hidden rounded-xl border border-green-200 bg-white">
-                          <div className="bg-green-800 px-4 py-3 text-sm font-black text-white">
-                            BALL-BY-BALL COMMENTARY
-                          </div>
-                          <div className="space-y-4 p-4">
-                            {commentaryOvers.map((over) => (
-                              <div key={over.over}>
-                                <h3 className="mb-3 border-b border-green-100 pb-2 text-sm font-black text-green-900">
-                                  {over.over}
-                                </h3>
-                                <div className="space-y-3">
-                                  {over.items.map((item) => (
-                                    <div key={item.id} className="flex items-start gap-3">
-                                      <span className={`flex h-9 min-w-9 items-center justify-center rounded-full text-xs font-black ${
-                                        item.wicket
-                                          ? "bg-red-100 text-red-700"
-                                          : item.boundary
-                                            ? "bg-yellow-100 text-green-900"
-                                            : "bg-green-100 text-green-900"
-                                      }`}>
-                                        {item.wicket ? "W" : item.totalRuns}
-                                      </span>
-                                      <div className="min-w-0 flex-1">
-                                        <p className={`text-sm font-bold ${
-                                          item.wicket ? "text-red-700" : "text-green-950"
-                                        }`}>
-                                          {item.description}
-                                        </p>
-                                        <p className="mt-1 text-xs text-gray-500">
-                                          {item.bowler} to {item.batter}
-                                        </p>
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </section>
-                      )}
-
                       {history.length > 0 && (
                         <section className="mt-4 space-y-4">
                           <div className="overflow-hidden rounded-xl border border-green-200">
@@ -656,6 +614,48 @@ export default function PublicLiveScore() {
                               </div>
                             </div>
                           )}
+                        </section>
+                      )}
+
+                      {commentaryItems.length > 0 && (
+                        <section className="mt-4 overflow-hidden rounded-xl border border-green-200 bg-white">
+                          <div className="bg-green-800 px-4 py-3 text-sm font-black text-white">
+                            BALL-BY-BALL COMMENTARY
+                          </div>
+                          <div className="space-y-4 p-4">
+                            {commentaryOvers.map((over) => (
+                              <div key={over.over}>
+                                <h3 className="mb-3 border-b border-green-100 pb-2 text-sm font-black text-green-900">
+                                  {over.over}
+                                </h3>
+                                <div className="space-y-3">
+                                  {over.items.map((item) => (
+                                    <div key={item.id} className="flex items-start gap-3">
+                                      <span className={`flex h-9 min-w-9 items-center justify-center rounded-full text-xs font-black ${
+                                        item.wicket
+                                          ? "bg-red-100 text-red-700"
+                                          : item.boundary
+                                            ? "bg-yellow-100 text-green-900"
+                                            : "bg-green-100 text-green-900"
+                                      }`}>
+                                        {item.wicket ? "W" : item.totalRuns}
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <p className={`text-sm font-bold ${
+                                          item.wicket ? "text-red-700" : "text-green-950"
+                                        }`}>
+                                          {item.description}
+                                        </p>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                          {item.bowler} to {item.batter}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </section>
                       )}
 
