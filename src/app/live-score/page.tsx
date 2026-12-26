@@ -87,21 +87,22 @@ export default function PublicLiveScore() {
   const [playerPhotos, setPlayerPhotos] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const unsub = onSnapshot(
-      collection(db, "players"),
-      (snap) => {
-        const map: Record<string, string> = {};
-        snap.docs.forEach((d) => {
-          const data = d.data() as Record<string, string>;
-          const name = (data.name || data.playerName || "").trim().toLowerCase();
-          const photo = data.photo || data.photoUrl || data.image || data.imageUrl || data.avatar || "";
-          if (name && photo) map[name] = photo;
-        });
-        setPlayerPhotos(map);
-      },
-      () => {}
-    );
-    return () => unsub();
+    const map1: Record<string, string> = {};
+    const map2: Record<string, string> = {};
+    const sync = () => setPlayerPhotos({ ...map1, ...map2 });
+    const extract = (snap: { docs: { data: () => Record<string, string> }[] }, target: Record<string, string>) => {
+      Object.keys(target).forEach((k) => delete target[k]);
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        const name = (data.name || data.playerName || data.fullName || "").trim().toLowerCase();
+        const photo = data.photo || data.photoUrl || data.photoURL || data.image || data.imageUrl || data.avatar || "";
+        if (name && photo) target[name] = photo;
+      });
+      sync();
+    };
+    const u1 = onSnapshot(collection(db, "players"), (snap) => extract(snap as never, map1), () => {});
+    const u2 = onSnapshot(collection(db, "playerProfiles"), (snap) => extract(snap as never, map2), () => {});
+    return () => { u1(); u2(); };
   }, []);
 
   useEffect(() => {

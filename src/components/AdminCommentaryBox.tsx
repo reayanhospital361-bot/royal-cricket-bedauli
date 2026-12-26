@@ -119,6 +119,31 @@ export default function AdminCommentaryBox() {
     }
   }
 
+  function handlePhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const size = 180;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const autoUrl = canvas.toDataURL("image/jpeg", 0.75);
+        setPotmPhotoInput(autoUrl);
+      };
+      img.src = String(ev.target?.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function savePotm(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedId) return;
@@ -177,13 +202,15 @@ export default function AdminCommentaryBox() {
           placeholder={currentMatch?.playerOfMatch || "Player ka naam likhein..."}
           className="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-sm"
         />
-        <input
-          type="url"
-          value={potmPhotoInput}
-          onChange={(e) => setPotmPhotoInput(e.target.value)}
-          placeholder="Photo URL (optional)"
-          className="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-sm"
-        />
+        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100">
+          {potmPhotoInput ? (
+            <img src={potmPhotoInput} alt="Preview" className="h-6 w-6 rounded-full object-cover" />
+          ) : (
+            <span>📸</span>
+          )}
+          <span>{potmPhotoInput ? "Photo Ready (Change)" : "Upload Photo"}</span>
+          <input type="file" accept="image/*" onChange={handlePhotoFile} className="hidden" />
+        </label>
         <button
           type="submit"
           disabled={potmSaving || !selectedId}
