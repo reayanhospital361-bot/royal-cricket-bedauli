@@ -76,6 +76,12 @@ function shortTeamName(name = "") {
     .toUpperCase();
 }
 
+
+function __pickOneMatch<T extends { status?: string }>(arr: T[]): T[] {
+  const live = arr.filter((m) => String(m.status || "").toLowerCase() === "live");
+  return (live.length > 0 ? live : arr).slice(0, 1);
+}
+
 export default function PublicLiveScore() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,7 +119,7 @@ export default function PublicLiveScore() {
           id: d.id,
           ...d.data(),
         })) as Match[];
-        setMatches(list);
+        setMatches(__pickOneMatch(list));
         setLoading(false);
         setError("");
       },
