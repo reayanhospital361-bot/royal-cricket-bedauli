@@ -83,10 +83,13 @@ export default function ClubInformationAdminPage() {
     setSaving(true);
     setSavedMsg("");
     try {
-      await setDoc(doc(db, "settings", "clubInfo"), { ...info, updatedAt: Date.now() }, { merge: true });
+      const cleanInfo = Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined));
+      await setDoc(doc(db, "settings", "clubInfo"), { ...cleanInfo, updatedAt: Date.now() }, { merge: true });
       setSavedMsg("Club Information & Leadership details save ho gayi!");
-    } catch {
-      alert("Save nahi ho saka. Dobara try karein.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("ClubInfo Save Error:", err);
+      alert("Save nahi ho saka: " + msg);
     } finally {
       setSaving(false);
     }
