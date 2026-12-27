@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import MatchOversGraphs from "@/components/MatchOversGraphs";
 import { useParams } from "next/navigation";
-import { doc, onSnapshot } from "firebase/firestore";
+import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 
@@ -181,6 +181,18 @@ export default function MatchDetailPage() {
   const [tab, setTab] = useState<TabKey>("live");
   const [scoreInn, setScoreInn] = useState<number>(1);
   const [match, setMatch] = useState<MatchDoc | null>(null);
+  const [teamsDocs, setTeamsDocs] = useState<Array<{ name?: string; players?: Array<string | { name?: string; role?: string }> }>>([]);
+  const [playerDocs, setPlayerDocs] = useState<Array<{ name?: string; teamName?: string; role?: string }>>([]);
+
+  useEffect(() => {
+    const u1 = onSnapshot(collection(db, "teams"), (snap) => {
+      setTeamsDocs(snap.docs.map((d) => d.data() as { name?: string; players?: Array<string | { name?: string; role?: string }> }));
+    }, () => {});
+    const u2 = onSnapshot(collection(db, "players"), (snap) => {
+      setPlayerDocs(snap.docs.map((d) => d.data() as { name?: string; teamName?: string; role?: string }));
+    }, () => {});
+    return () => { u1(); u2(); };
+  }, []);
 
   useEffect(() => {
     if (!matchId) return;
@@ -200,8 +212,40 @@ export default function MatchDetailPage() {
 
   const inn1Team = match?.firstInnings?.team || (curInn === 2 ? (match?.currentBattingTeam === "B" ? teamA : teamB) : (match?.currentBattingTeam === "B" ? teamB : teamA));
   const inn2Team = inn1Team === teamA ? teamB : teamA;
-  const inn1Squad = inn1Team === teamA ? (match?.teamASquad || []) : (match?.teamBSquad || []);
-  const inn2Squad = inn2Team === teamA ? (match?.teamASquad || []) : (match?.teamBSquad || []);
+  const { resolvedSquadA, resolvedSquadB, playerRoles } = useMemo(() => {
+    const roles: Record<string, string> = {};
+    const getTeamPlayers = (tName: string, fallback?: string[]) => {
+      const key = tName.trim().toLowerCase();
+      const list: string[] = [];
+      const add = (name?: string, role?: string) => {
+        const n = (name || "").trim();
+        if (!n) return;
+        if (role) roles[n] = role;
+        if (!list.some((x) => x.toLowerCase() === n.toLowerCase())) list.push(n);
+      };
+      (fallback || []).forEach((n) => add(n));
+      teamsDocs
+        .filter((t) => (t.name || "").trim().toLowerCase() === key)
+        .forEach((t) => {
+          (Array.isArray(t.players) ? t.players : []).forEach((p) => {
+            if (typeof p === "string") add(p);
+            else add(p?.name, p?.role);
+          });
+        });
+      playerDocs
+        .filter((p) => (p.teamName || "").trim().toLowerCase() === key)
+        .forEach((p) => add(p.name, p.role));
+      return list;
+    };
+    return {
+      resolvedSquadA: getTeamPlayers(teamA, match?.teamASquad),
+      resolvedSquadB: getTeamPlayers(teamB, match?.teamBSquad),
+      playerRoles: roles,
+    };
+  }, [teamA, teamB, match?.teamASquad, match?.teamBSquad, teamsDocs, playerDocs]);
+
+  const inn1Squad = inn1Team === teamA ? resolvedSquadA : resolvedSquadB;
+  const inn2Squad = inn2Team === teamA ? resolvedSquadA : resolvedSquadB;
 
   const inn1 = useMemo(() => buildInningsData(allHistory, 1, inn1Squad, match?.firstInnings || (curInn === 1 ? match ?? undefined : undefined)), [allHistory, inn1Squad, match, curInn]);
   const inn2 = useMemo(() => buildInningsData(allHistory, 2, inn2Squad, curInn === 2 ? match ?? undefined : undefined), [allHistory, inn2Squad, match, curInn]);
@@ -403,12 +447,12 @@ export default function MatchDetailPage() {
       )}
 
       {tab === "squads" && (() => {
-        const sqA = match?.teamASquad?.length ? match.teamASquad : [];
-        const sqB = match?.teamBSquad?.length ? match.teamBSquad : [];
+        const sqA = resolvedSquadA;
+        const sqB = resolvedSquadB;
         const maxRows = Math.max(sqA.length, sqB.length);
         const getInitials = (name: string) =>
           name.replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "P";
-        const getRole = (name: string) =>
+        const getRole = (name: string) => playerRoles[name] ||
           /\(wk\)/i.test(name) ? "WK-Batter" : /\(c\)/i.test(name) ? "Captain" : "Player";
 
         return (
