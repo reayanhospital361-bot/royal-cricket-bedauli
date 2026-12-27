@@ -401,12 +401,76 @@ export default function MatchDetailPage() {
         </div>
       )}
 
-      {tab === "squads" && (
-        <section className="w-full bg-white px-4 py-4 text-[13px] leading-relaxed text-gray-700">
-          <p className="mb-3"><strong className="text-gray-900">{teamA}:</strong> {match?.teamASquad?.length ? match.teamASquad.join(", ") : "Updated before toss."}</p>
-          <p><strong className="text-gray-900">{teamB}:</strong> {match?.teamBSquad?.length ? match.teamBSquad.join(", ") : "Updated before toss."}</p>
-        </section>
-      )}
+      {tab === "squads" && (() => {
+        const sqA = match?.teamASquad?.length ? match.teamASquad : [];
+        const sqB = match?.teamBSquad?.length ? match.teamBSquad : [];
+        const maxRows = Math.max(sqA.length, sqB.length);
+        const getInitials = (name: string) =>
+          name.replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "P";
+        const getRole = (name: string) =>
+          /\(wk\)/i.test(name) ? "WK-Batter" : /\(c\)/i.test(name) ? "Captain" : "Player";
+
+        return (
+          <section className="w-full bg-white text-xs">
+            <div className="flex items-center justify-between bg-[#e3f2ed] px-4 py-3 text-sm font-extrabold text-gray-900">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-8 items-center justify-center rounded bg-[#009270] text-[10px] font-bold text-white">{shortA}</span>
+                <span>{teamA}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span>{teamB}</span>
+                <span className="flex h-6 w-8 items-center justify-center rounded bg-[#111827] text-[10px] font-bold text-white">{shortB}</span>
+              </div>
+            </div>
+
+            <div className="bg-[#f1f3f4] py-2 text-center text-sm font-bold text-gray-700">
+              Playing XI
+            </div>
+
+            {maxRows === 0 ? (
+              <p className="px-4 py-6 text-center text-gray-500">Playing XI toss ke baad update hogi.</p>
+            ) : (
+              <div className="divide-y divide-gray-200">
+                {Array.from({ length: maxRows }).map((_, idx) => {
+                  const pA = sqA[idx];
+                  const pB = sqB[idx];
+                  return (
+                    <div key={idx} className="grid grid-cols-2 divide-x divide-gray-200">
+                      <div className="flex items-center gap-2.5 px-3 py-3">
+                        {pA ? (
+                          <>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-xs font-extrabold text-[#007a5e]">
+                              {getInitials(pA)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="truncate text-[13px] font-semibold text-gray-900">{pA}</div>
+                              <div className="text-[11px] text-gray-500">{getRole(pA)}</div>
+                            </div>
+                          </>
+                        ) : <div className="h-10" />}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2.5 px-3 py-3 text-right">
+                        {pB ? (
+                          <>
+                            <div className="min-w-0">
+                              <div className="truncate text-[13px] font-semibold text-gray-900">{pB}</div>
+                              <div className="text-[11px] text-gray-500">{getRole(pB)}</div>
+                            </div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e5e7eb] text-xs font-extrabold text-gray-800">
+                              {getInitials(pB)}
+                            </div>
+                          </>
+                        ) : <div className="h-10" />}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {tab === "info" && (
         <section className="w-full divide-y divide-gray-100 bg-white px-4 py-2 text-sm">
