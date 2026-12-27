@@ -6,18 +6,18 @@ export default function AdminSettingsLayout({ children }: { children: ReactNode 
       <style
         dangerouslySetInnerHTML={{
           __html: `
-            [data-rcb-settings] h1,
-            [data-rcb-settings] h2,
-            [data-rcb-settings] h3,
-            [data-rcb-settings] h4,
-            [data-rcb-settings] p.font-bold,
-            [data-rcb-settings] p.font-extrabold,
-            [data-rcb-settings] p.font-black,
-            [data-rcb-settings] div.font-bold,
-            [data-rcb-settings] div.font-extrabold,
-            [data-rcb-settings] div.font-black {
+            html body [data-rcb-settings="1"] h1,
+            html body [data-rcb-settings="1"] h2,
+            html body [data-rcb-settings="1"] h3,
+            html body [data-rcb-settings="1"] h4 {
               color: #ffffff !important;
               -webkit-text-fill-color: #ffffff !important;
+            }
+            html body [data-rcb-settings="1"] input,
+            html body [data-rcb-settings="1"] textarea,
+            html body [data-rcb-settings="1"] select {
+              color: #0f172a !important;
+              -webkit-text-fill-color: #0f172a !important;
             }
           `,
         }}

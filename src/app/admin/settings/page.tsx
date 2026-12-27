@@ -40,7 +40,7 @@ const DEFAULT_CLUB: ClubInfo = {
   manager: "", managerPhoto: "", managerPhone: "",
   phone: "", whatsapp: "", email: "",
   about: "Royal Cricket Bedauli is the official cricket club and live tournament platform of Bedauli, Kapilvastu, Nepal.",
-  logo: "", facebook: "", youtube: "", instagram: "",
+  logo: "/logo.png?v=3", facebook: "", youtube: "", instagram: "",
 };
 
 function compressImg(file: File, size = 200): Promise<string> {
@@ -118,7 +118,7 @@ export default function ClubInformationAdminPage() {
       <div className="mx-auto max-w-4xl space-y-4 px-3 pt-4">
         <section className="rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-slate-900 via-[#0a2320] to-[#0b1f42] p-5 text-center shadow-xl">
           <label className="mx-auto flex h-24 w-24 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-yellow-400 bg-slate-950 text-3xl shadow-lg">
-            {info.logo ? <img src={info.logo} alt="Club Logo" className="h-full w-full object-cover" /> : "🏏"}
+            {true ? <img src={info.logo || "/logo.png?v=3"} alt="Club Logo" className="h-full w-full object-cover" /> : "🏏"}
             <input type="file" accept="image/*" onChange={async (e) => e.target.files?.[0] && updateField("logo", await compressImg(e.target.files[0]))} className="hidden" />
           </label>
           <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-emerald-300">Tap logo to change</p>
