@@ -1,8 +1,6 @@
 "use client";
 import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import HomeLiveStream from "@/components/HomeLiveStream";
-import CricbuzzMatchStrip from "@/components/CricbuzzMatchStrip";
-
 import ClubInfoSection from "@/components/ClubInfoSection";
 
 
@@ -395,8 +393,7 @@ export default function Home() {
                     const embed = youtubeEmbed(video.videoUrl || "");
                     return (
                       <div key={video.id} className="min-w-0">
-      <CricbuzzMatchStrip />
-                        {embed ? (
+{embed ? (
                           <iframe width="640" height="360" loading="lazy" src={embed} title={video.title || "Cricket video"} className="aspect-video w-full rounded bg-gray-100" allowFullScreen />
                         ) : video.imageUrl ? (
                           <img src={video.imageUrl} alt={video.title || "Cricket video"} width={640} height={360} loading="lazy" decoding="async" className="aspect-video w-full rounded object-cover" />
