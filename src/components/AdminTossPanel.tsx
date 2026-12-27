@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { collection, doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+
+type AnyObj = Record<string, any>;
+
+export default function AdminTossPanel() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [matches, setMatches] = useState<AnyObj[]>([]);
+  const [selectedId, setSelectedId] = useState<string>("");
+  const [winner, setWinner] = useState<string>("");
+  const [decision, setDecision] = useState<"bat" | "bowl">("bat");
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, "matches"), (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AnyObj);
+      setMatches(list);
+      if (!selectedId && list.length > 0) {
+        const live = list.find((m) => String(m.status || "").toLowerCase() === "live");
+        setSelectedId((live || list[0]).id);
+      }
+    });
+    return () => unsub();
+  }, [selectedId]);
+
+  // Sync automatically with the match dropdown on Live Scoring page
+  useEffect(() => {
+    const syncSelect = () => {
+      const root = ref.current?.closest("[data-rcb-ls]") || document.body;
+      const sel = root.querySelector("select");
+      if (sel && sel.value && matches.some((m) => m.id === sel.value)) {
+        setSelectedId(sel.value);
+      }
+    };
+    syncSelect();
+    const timer = setInterval(syncSelect, 1000);
+    return () => clearInterval(timer);
+  }, [matches]);
+
+  const match = useMemo(
+    () => matches.find((m) => m.id === selectedId) || matches[0] || null,
+    [matches, selectedId]
+  );
+
+  const teamA = match?.teamA || match?.team1 || "Team A";
+  const teamB = match?.teamB || match?.team2 || "Team B";
+
+  useEffect(() => {
+    if (!match) return;
+    setWinner(match.tossWinner || teamA);
+    setDecision(String(match.tossDecision || "bat").toLowerCase().includes("bowl") ? "bowl" : "bat");
+  }, [match?.id, match?.tossWinner, match?.tossDecision, teamA]);
+
+  if (!match) return null;
+
+  const handleSaveToss = async () => {
+    if (!match?.id || !winner) return;
+    setSaving(true);
+    setMsg("");
+    try {
+      const otherTeam = winner === teamA ? teamB : teamA;
+      const battingFirst = decision === "bat" ? winner : otherTeam;
+      const bowlingFirst = decision === "bat" ? otherTeam : winner;
+      const tossText = `${winner} won the toss and elected to ${decision} first`;
+
+      await updateDoc(doc(db, "matches", match.id), {
+        tossWinner: winner,
+        tossDecision: decision,
+        tossText,
+        toss: tossText,
+        battingTeam: battingFirst,
+        bowlingTeam: bowlingFirst,
+      });
+      setMsg(`Saved: ${tossText}`);
+    } catch (e) {
+      console.error(e);
+      setMsg("Toss save karne mein error aaya.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      ref={ref}
+      className="my-3 rounded-2xl border border-slate-700/80 p-4"
+      style={{ backgroundColor: "#0f172a", color: "#ffffff" }}
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "#facc15" }}>
+          🪙 TOSS & DECISION
+        </span>
+        {match.tossText && (
+          <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: "#065f46", color: "#ffffff" }}>
+            SAVED
+          </span>
+        )}
+      </div>
+
+      {/* 1. Toss Winner */}
+      <p className="mb-1.5 text-[11px] font-bold uppercase" style={{ color: "#94a3b8" }}>
+        Toss Kaun Jeeta?
+      </p>
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        {[teamA, teamB].map((t) => {
+          const active = winner === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setWinner(t)}
+              className="rounded-xl px-3 py-2.5 text-xs font-extrabold transition"
+              style={{
+                backgroundColor: active ? "#009270" : "#1e293b",
+                color: "#ffffff",
+                border: active ? "2px solid #34d399" : "1px solid #334155",
+              }}
+            >
+              {t}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 2. Batting or Bowling */}
+      <p className="mb-1.5 text-[11px] font-bold uppercase" style={{ color: "#94a3b8" }}>
+        Kya Choose Kiya?
+      </p>
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        {(["bat", "bowl"] as const).map((opt) => {
+          const active = decision === opt;
+          return (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => setDecision(opt)}
+              className="rounded-xl px-3 py-2.5 text-xs font-extrabold uppercase transition"
+              style={{
+                backgroundColor: active ? "#eab308" : "#1e293b",
+                color: active ? "#0f172a" : "#ffffff",
+                border: active ? "2px solid #fde047" : "1px solid #334155",
+              }}
+            >
+              {opt === "bat" ? "🏏 Batting" : "⚾ Bowling"}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 3. Save Button */}
+      <button
+        type="button"
+        disabled={saving}
+        onClick={handleSaveToss}
+        className="w-full rounded-xl py-2.5 text-xs font-black uppercase tracking-wide transition"
+        style={{ backgroundColor: "#009270", color: "#ffffff" }}
+      >
+        {saving ? "Saving..." : "Save Toss & Update Batting"}
+      </button>
+
+      {(msg || match.tossText) && (
+        <p className="mt-2.5 rounded-lg px-3 py-2 text-xs font-bold" style={{ backgroundColor: "#1e293b", color: "#34d399" }}>
+          {msg || match.tossText}
+        </p>
+      )}
+    </div>
+  );
+}

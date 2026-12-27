@@ -1,4 +1,6 @@
 "use client";
+import AdminTossPanel from "@/components/AdminTossPanel";
+
 
 import { useEffect, useMemo, useState } from "react";
 import { collection, doc, onSnapshot, updateDoc } from "firebase/firestore";
@@ -895,6 +897,7 @@ export default function LiveScoringAdminPage() {
 
         <AdminCommentaryBox />
       </div>
+      <AdminTossPanel />
     </main>
   );
 }
