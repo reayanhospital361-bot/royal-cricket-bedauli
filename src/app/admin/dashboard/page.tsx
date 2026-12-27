@@ -221,7 +221,7 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-6">
       <section className="relative min-h-[230px] overflow-hidden rounded-2xl bg-[#071a3d] shadow-xl">
-        <div className="absolute inset-0 bg-gradient-to-r from-[#061538] via-[#0c2e64] to-[#087b68] opacity-95" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#061538] via-[#0c2e64] to-[#087b68] opacity-95" style={{ backgroundImage: "linear-gradient(120deg, rgba(11, 29, 64, 0.78), rgba(0, 122, 94, 0.70)), url(https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=1400&q=80)", backgroundSize: "cover", backgroundPosition: "center" }} />
         <div className="absolute -right-8 -top-16 text-[230px] opacity-[0.09]">
           🏏
         </div>
