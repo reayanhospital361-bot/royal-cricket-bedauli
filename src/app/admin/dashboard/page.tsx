@@ -229,7 +229,7 @@ export default function AdminDashboard() {
           <div className="inline-flex items-center gap-2 rounded-full border border-[#ffd43b]/40 bg-[#ffd43b]/10 px-3 py-1 text-[10px] font-black uppercase tracking-[2px] text-[#ffd43b]">
             ★ Official Club Administration
           </div>
-          <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-4xl">
+          <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-4xl" style={{ color: "#ffffff" }}>
             ROYAL CRICKET BEDAULI
           </h2>
           <p className="mt-2 text-sm font-semibold text-blue-100 sm:text-base">
