@@ -58,12 +58,20 @@ const LIVE_SCORING_CSS = `
   color: #64748b !important;
 }
 
-[data-instant="1"], [data-instant="1"] * {
-  color: #064e3b !important;
-  background-color: #d1fae5 !important;
-  border: 1px solid #10b981 !important;
+
+html body [data-rcb-ls] button[data-instant="1"] {
+  background-color: #007a5e !important;
+  color: #ffffff !important;
+  border: 2px solid #005a45 !important;
   font-weight: 800 !important;
   opacity: 1 !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15) !important;
+}
+html body [data-rcb-ls] button[data-instant="1"] * {
+  color: #ffffff !important;
+  background-color: transparent !important;
+  border: none !important;
+  font-weight: 800 !important;
 }
 `;
 
