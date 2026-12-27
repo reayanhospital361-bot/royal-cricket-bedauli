@@ -18,6 +18,9 @@ function getEmbedUrl(url?: string) {
   const u = url.trim();
   const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   if (yt) return `https://www.youtube.com/embed/${yt[1]}?autoplay=1&rel=0`;
+  if (/facebook\.com|fb\.watch/i.test(u)) {
+    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&autoplay=true`;
+  }
   return u;
 }
 
@@ -34,6 +37,7 @@ export default function LiveStreamPage() {
   }, []);
 
   const embedUrl = getEmbedUrl(data.streamUrl);
+  const isFacebook = /facebook\.com|fb\.watch/i.test(data.streamUrl || "");
 
   return (
     <main className="min-h-screen bg-[#e5e7eb] pb-20 text-slate-900">
@@ -67,8 +71,8 @@ export default function LiveStreamPage() {
             <iframe
               src={embedUrl}
               title={data.title || "Royal Cricket Bedauli Live Stream"}
-              className="h-full w-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              className="h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
             />
           ) : (
@@ -83,6 +87,16 @@ export default function LiveStreamPage() {
         <div className="space-y-3 p-4">
           <h2 className="text-lg font-extrabold text-slate-900">{data.title || "Royal Cricket Bedauli Live"}</h2>
           <p className="text-xs text-slate-600">{data.subtitle || "Bedauli Cricket Ground · Yashodhara, Kapilvastu, Nepal"}</p>
+          {data.isLive && isFacebook && data.streamUrl && (
+            <a
+              href={data.streamUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block w-full rounded bg-blue-600 py-2.5 text-center text-xs font-bold text-white hover:bg-blue-700"
+            >
+              📘 Facebook par Direct Dekhein
+            </a>
+          )}
           <div className="flex gap-2.5 pt-1">
             <Link href="/live-score" className="flex-1 rounded bg-[#009270] py-2.5 text-center text-xs font-bold text-white">
               🔴 Live Scorecard Dekhein
