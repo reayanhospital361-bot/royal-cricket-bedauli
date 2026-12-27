@@ -215,7 +215,14 @@ export default function MatchDetailPage() {
   const { resolvedSquadA, resolvedSquadB, playerRoles } = useMemo(() => {
     const roles: Record<string, string> = {};
     const getTeamPlayers = (tName: string, fallback?: string[]) => {
-      const key = tName.trim().toLowerCase();
+      const norm = (v?: string) => (v || "").trim().toLowerCase();
+      const key = norm(tName);
+      const prefix = key.slice(0, 3);
+      const isMatch = (candidate?: string) => {
+        const c = norm(candidate);
+        if (!c || !key) return false;
+        return c === key || c.includes(key) || key.includes(c) || (prefix.length === 3 && c.startsWith(prefix));
+      };
       const list: string[] = [];
       const add = (name?: string, role?: string) => {
         const n = (name || "").trim();
@@ -225,7 +232,7 @@ export default function MatchDetailPage() {
       };
       (fallback || []).forEach((n) => add(n));
       teamsDocs
-        .filter((t) => (t.name || "").trim().toLowerCase() === key)
+        .filter((t) => isMatch(t.name))
         .forEach((t) => {
           (Array.isArray(t.players) ? t.players : []).forEach((p) => {
             if (typeof p === "string") add(p);
@@ -233,7 +240,7 @@ export default function MatchDetailPage() {
           });
         });
       playerDocs
-        .filter((p) => (p.teamName || "").trim().toLowerCase() === key)
+        .filter((p) => isMatch(p.teamName))
         .forEach((p) => add(p.name, p.role));
       return list;
     };
