@@ -17,6 +17,7 @@ const MENU_GROUPS = [
   [
     { label: "Points Table", href: "/points-table", icon: "📊" },
     { label: "Live Score", href: "/live-score", icon: "🔴" },
+    { label: "Live Stream", href: "/live-stream", icon: "📺" },
   ],
   [
     { label: "Videos & Photos", href: "/videos", icon: "🎬" },
