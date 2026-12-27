@@ -1,7 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
 
 const MENU_GROUPS = [
   [{ label: "My Account", href: "/login", icon: "👤" }],
@@ -38,24 +44,55 @@ const MENU_GROUPS = [
 
 export default function MenuPage() {
   const router = useRouter();
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  async function handleGetApp() {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      setInstallPrompt(null);
+    } else {
+      setShowGuide(true);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#e5e7eb] pb-20 text-slate-900">
       <header className="sticky top-0 z-40 bg-[#009270] px-4 py-3.5 text-white shadow-sm">
         <div className="mx-auto flex max-w-2xl items-center justify-between">
           <span className="text-lg font-extrabold tracking-wide">Menu</span>
-          <button
-            type="button"
-            onClick={() => router.back()}
-            aria-label="Close Menu"
-            className="px-1 text-xl font-bold text-white"
-          >
+          <button type="button" onClick={() => router.back()} aria-label="Close Menu" className="px-1 text-xl font-bold text-white">
             ✕
           </button>
         </div>
       </header>
 
       <div className="mx-auto max-w-2xl pt-0.5">
+        <div className="mb-2.5 bg-white shadow-sm">
+          <button
+            type="button"
+            onClick={handleGetApp}
+            className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-bold text-[#009270] hover:bg-emerald-50"
+          >
+            <span className="flex items-center gap-3.5">
+              <span className="w-5 text-center text-base">📱</span>
+              <span>Get App (Install Royal Cricket)</span>
+            </span>
+            <span className="rounded-full bg-[#009270] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+              INSTALL
+            </span>
+          </button>
+        </div>
+
         {MENU_GROUPS.map((group, idx) => (
           <div key={idx} className="mb-2.5 bg-white shadow-sm">
             {group.map((item) => (
@@ -71,6 +108,23 @@ export default function MenuPage() {
           </div>
         ))}
       </div>
+
+      {showGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl">
+            <h2 className="text-base font-extrabold text-slate-900">📱 Install Royal Cricket App</h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+              <strong>Android (Chrome):</strong> Upar right corner mein <strong>⋮ (3 dots)</strong> par tap karein aur <strong>&quot;Install app&quot;</strong> ya <strong>&quot;Add to Home screen&quot;</strong> select karein.
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+              <strong>iPhone (Safari):</strong> Neeche <strong>Share</strong> icon par tap karein aur <strong>&quot;Add to Home Screen&quot;</strong> select karein.
+            </p>
+            <button type="button" onClick={() => setShowGuide(false)} className="mt-4 w-full rounded bg-[#009270] py-2 text-xs font-bold text-white">
+              OK, Got It
+            </button>
+          </div>
+        </div>
+      )}
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white">
         <div className="mx-auto grid max-w-2xl grid-cols-5 py-1.5 text-center text-[11px] font-medium text-slate-600">
