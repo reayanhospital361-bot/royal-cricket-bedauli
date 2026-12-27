@@ -57,6 +57,14 @@ const LIVE_SCORING_CSS = `
 [data-rcb-ls] input::placeholder {
   color: #64748b !important;
 }
+
+[data-instant="1"], [data-instant="1"] * {
+  color: #064e3b !important;
+  background-color: #d1fae5 !important;
+  border: 1px solid #10b981 !important;
+  font-weight: 800 !important;
+  opacity: 1 !important;
+}
 `;
 
 export default function LiveScoringLayout({ children }: { children: ReactNode }) {

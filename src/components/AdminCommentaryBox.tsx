@@ -225,7 +225,7 @@ export default function AdminCommentaryBox() {
       </p>
       <div className="mb-3 flex flex-wrap gap-1.5">
         {ONE_TAP_UPDATES.map((item) => (
-          <button
+          <button data-instant="1"
             key={item.label}
             type="button"
             disabled={saving || !selectedId}
@@ -251,7 +251,7 @@ export default function AdminCommentaryBox() {
       <form onSubmit={postCommentary} className="flex flex-col gap-2 sm:flex-row">
         <input type="text" value={text} onChange={(e) => setText(e.target.value)}
           placeholder="Ya apna custom message likhein..." className="flex-1 rounded-lg border border-gray-300 p-2.5 text-sm" required />
-        <button type="submit" disabled={saving}
+        <button data-instant="1" type="submit" disabled={saving}
           className="rounded-lg bg-[#009270] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#007a5e] disabled:opacity-50">
           {saving ? "Posting..." : "Post"}
         </button>
@@ -262,7 +262,7 @@ export default function AdminCommentaryBox() {
           {[...currentMatch.customCommentary].reverse().map((c) => (
             <div key={c.id} className="flex items-start justify-between gap-2 rounded-lg bg-gray-50 p-2.5 text-xs">
               <div><span className="font-bold text-gray-900">{c.time} ({c.tag}): </span><span className="text-gray-700">{c.text}</span></div>
-              <button type="button" onClick={() => deleteCommentary(c.id)} className="shrink-0 font-bold text-red-600 hover:underline">Delete</button>
+              <button data-instant="1" type="button" onClick={() => deleteCommentary(c.id)} className="shrink-0 font-bold text-red-600 hover:underline">Delete</button>
             </div>
           ))}
         </div>
