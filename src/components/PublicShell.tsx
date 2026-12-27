@@ -1,5 +1,5 @@
 "use client";
-
+import CricbuzzMenu from "@/components/CricbuzzMenu";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -24,6 +24,7 @@ export function PublicNav() {
   return (
     <header className="sticky top-0 z-50 bg-white shadow-md">
       <div className="bg-[#007a5e] px-3 py-1.5 text-center text-[10px] font-bold tracking-[0.12em] text-white sm:text-xs">
+          <CricbuzzMenu />
         ROYAL CRICKET BEDAULI • BEDAULI, KAPILVASTU, NEPAL
       </div>
 
