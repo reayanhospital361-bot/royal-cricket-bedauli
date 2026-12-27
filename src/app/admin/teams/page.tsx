@@ -117,28 +117,39 @@ export default function TeamsPlayersAdminPage() {
   }
 
   async function handleAddPlayer(e: React.FormEvent) {
-    e.preventDefault();
-    if (!pName.trim()) return;
-    setSaving(true);
-    try {
-    if (typeof pPhoto === "string" && pPhoto.length > 750000) { alert("Player photo size zyada hai, thodi chhoti photo select karein."); return; }
-      await addDoc(collection(db, "players"), cleanDoc({
-        name: pName.trim(),
-        teamName: pTeam || "Unassigned",
-        role: pRole,
-        battingStyle: pBat,
-        bowlingStyle: pBowl,
-        jerseyNo: pJersey.trim(),
-        photo: pPhoto,
-        createdAt: Date.now(),
-      }));
-      setPName(""); setPJersey(""); setPPhoto("");
-    } catch {
-      alert("Player save nahi ho saka.");
-    } finally {
-      setSaving(false);
+  e.preventDefault();
+  const nameVal = (typeof pName === "string" ? pName : "").trim();
+  if (!nameVal) { alert("Player ka naam likhein."); return; }
+  setSaving(true);
+  try {
+    const rawPhoto = typeof pPhoto === "string" ? pPhoto : "";
+    const safePhoto = rawPhoto.length > 700000 ? "" : rawPhoto;
+    if (rawPhoto && !safePhoto) {
+      alert("Photo ka size bahut bada tha, isliye bina photo ke save kar rahe hain (baad mein chhoti photo lagayein).");
     }
+    const payload = cleanDoc({
+      name: nameVal,
+      teamName: typeof pTeam === "string" ? pTeam : "",
+      role: typeof pRole === "string" ? pRole : "Batsman",
+      battingStyle: typeof pBat === "string" ? pBat : "",
+      bowlingStyle: typeof pBowl === "string" ? pBowl : "",
+      jerseyNo: typeof pJersey === "string" ? pJersey : "",
+      photo: safePhoto,
+      createdAt: Date.now(),
+    });
+    await addDoc(collection(db, "players"), payload);
+    if (typeof setPName === "function") setPName("");
+    if (typeof setPPhoto === "function") setPPhoto("");
+    if (typeof setPJersey === "function") setPJersey("");
+    alert("Player save ho gaya!");
+  } catch (err: unknown) {
+    const eObj = err as { code?: string; message?: string };
+    console.error("handleAddPlayer error:", err);
+    alert("Player save nahi ho saka: " + (eObj?.code || "") + " " + (eObj?.message || String(err)));
+  } finally {
+    setSaving(false);
   }
+}
 
   async function handleDeletePlayer(id: string) {
     if (!confirm("Player delete karna hai?")) return;
