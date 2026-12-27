@@ -53,15 +53,36 @@ type MatchDoc = {
   result?: string;
 };
 
-function formatCountdown(targetIso?: string, nowMs = Date.now()): string | null {
-  if (!targetIso) return null;
-  const ts = Date.parse(targetIso);
-  if (Number.isNaN(ts) || ts <= nowMs) return null;
+function parseMatchTimestamp(m: Record<string, any> | null): number | null {
+  if (!m) return null;
+  const raw = m.scheduledAt || m.startDateTime || m.dateTime || m.startTime || m.startDate || m.matchDate || m.date;
+  if (!raw) return null;
+  if (typeof raw === "object" && typeof raw.toDate === "function") return raw.toDate().getTime();
+  if (typeof raw === "object" && typeof raw.seconds === "number") return raw.seconds * 1000;
+  const dateStr = String(raw).trim();
+  const timeStr = String(m.matchTime || m.time || "").trim();
+  if (timeStr && !dateStr.includes("T") && !dateStr.includes(":")) {
+    const combined = Date.parse(`${dateStr} ${timeStr}`) || Date.parse(`${dateStr}T${timeStr}`);
+    if (!Number.isNaN(combined)) return combined;
+  }
+  const ts = Date.parse(dateStr);
+  return Number.isNaN(ts) ? null : ts;
+}
+
+function formatCountdown(ts: number | null, nowMs = Date.now()): string | null {
+  if (!ts || ts <= nowMs) return null;
   const diff = Math.floor((ts - nowMs) / 1000);
   const h = String(Math.floor(diff / 3600)).padStart(2, "0");
   const m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
   const sec = String(diff % 60).padStart(2, "0");
   return `${h}h : ${m}m : ${sec}s`;
+}
+
+function formatStartLabel(ts: number | null, fallback: string): string {
+  if (!ts) return fallback;
+  return new Date(ts).toLocaleString("en-US", {
+    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: true
+  });
 }
 
 function ballsToOvers(balls = 0): string {
@@ -277,10 +298,9 @@ export default function MatchDetailPage() {
   const viewTeam = scoreInn === 2 ? inn2Team : inn1Team;
   const liveInn = inn2.hasData || curInn === 2 ? inn2 : inn1;
   const liveTeam = inn2.hasData || curInn === 2 ? inn2Team : inn1Team;
-  const countdownText = useMemo(
-    () => formatCountdown(match?.startDate || match?.matchDate, nowMs),
-    [match?.startDate, match?.matchDate, nowMs]
-  );
+  const matchStartTs = useMemo(() => parseMatchTimestamp(match as Record<string, any> | null), [match]);
+  const countdownText = useMemo(() => formatCountdown(matchStartTs, nowMs), [matchStartTs, nowMs]);
+  const startLabelText = useMemo(() => formatStartLabel(matchStartTs, scheduleLabel), [matchStartTs, scheduleLabel]);
   const isUpcoming = !inn1.hasData && !inn2.hasData && !match?.result && (match?.status || "upcoming").toLowerCase() !== "completed";
   const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
@@ -317,7 +337,7 @@ export default function MatchDetailPage() {
               {countdownText || "UPCOMING"}
             </div>
             <p className="mt-3 text-sm font-medium text-[#c27803]">
-              Match starts at {scheduleLabel}
+              Match starts at {startLabelText}
             </p>
           </section>
 
