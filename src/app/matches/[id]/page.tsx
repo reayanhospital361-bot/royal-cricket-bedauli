@@ -22,6 +22,13 @@ type BallRecord = {
   commentary?: string;
 };
 
+type InningsSummary = {
+  team?: string;
+  runs?: number;
+  wickets?: number;
+  balls?: number;
+};
+
 type MatchDoc = {
   id?: string;
   title?: string;
@@ -41,6 +48,7 @@ type MatchDoc = {
   wickets?: number;
   balls?: number;
   overs?: number;
+  firstInnings?: InningsSummary;
   striker?: string;
   nonStriker?: string;
   bowler?: string;
@@ -58,10 +66,40 @@ function calcRunRate(runs = 0, balls = 0): string {
   return ((runs * 6) / balls).toFixed(2);
 }
 
+function summarizeInnings(
+  allBalls: BallRecord[],
+  innNo: number,
+  fallback?: { runs?: number; wickets?: number; balls?: number }
+) {
+  const ballsArr = allBalls.filter((b) => (b.innings || 1) === innNo);
+  const histRuns = ballsArr.reduce(
+    (sum, b) => sum + Number(b.runs || 0) + Number(b.extraRuns || 0),
+    0
+  );
+  const histWkts = ballsArr.filter((b) => b.isWicket || b.bowlerWicket).length;
+  const histLegalBalls = ballsArr.filter(
+    (b) => b.isLegal !== false && b.extraType !== "WD" && b.extraType !== "NB"
+  ).length;
+
+  const runs = histRuns || Number(fallback?.runs || 0);
+  const wickets = histWkts || Number(fallback?.wickets || 0);
+  const balls = histLegalBalls || Number(fallback?.balls || 0);
+
+  return {
+    runs,
+    wickets,
+    balls,
+    overs: ballsToOvers(balls),
+    crr: calcRunRate(runs, balls),
+    hasData: ballsArr.length > 0 || runs > 0 || balls > 0,
+  };
+}
+
 export default function MatchDetailPage() {
   const params = useParams<{ id: string }>();
   const matchId = params?.id ?? "";
   const [tab, setTab] = useState<TabKey>("live");
+  const [scorecardInn, setScorecardInn] = useState<number>(1);
   const [match, setMatch] = useState<MatchDoc | null>(null);
 
   useEffect(() => {
@@ -85,28 +123,51 @@ export default function MatchDetailPage() {
   const tournament = match?.tournamentName || "Royal Cricket Bedauli";
   const scheduleLabel = formatTournamentSchedule(match ?? {});
 
-  const battingTeam = match?.currentBattingTeam === "B" ? teamB : teamA;
-  const histRuns = (match?.scoreHistory || []).filter((b) => (b.innings || 1) === Number(match?.innings || 1)).reduce((sum, b) => sum + Number(b.runs || 0) + Number(b.extraRuns || 0), 0);
-  const histWkts = (match?.scoreHistory || []).filter((b) => (b.innings || 1) === Number(match?.innings || 1) && (b.isWicket || b.bowlerWicket)).length;
-  const runs = Number(match?.runs || 0) || histRuns;
-  const wickets = Number(match?.wickets || 0) || histWkts;
-  const innings = Number(match?.innings || 1);
+  const currentInnings = Number(match?.innings || 1);
+  const allHistory = useMemo(() => match?.scoreHistory || [], [match?.scoreHistory]);
 
-  const history = useMemo(
-    () => (match?.scoreHistory || []).filter((b) => (b.innings || 1) === innings),
-    [match?.scoreHistory, innings]
+  const inn1Team =
+    match?.firstInnings?.team ||
+    (currentInnings === 2
+      ? match?.currentBattingTeam === "B"
+        ? teamA
+        : teamB
+      : match?.currentBattingTeam === "B"
+      ? teamB
+      : teamA);
+  const inn2Team = inn1Team === teamA ? teamB : teamA;
+
+  const inn1 = useMemo(
+    () =>
+      summarizeInnings(
+        allHistory,
+        1,
+        match?.firstInnings || (currentInnings === 1 ? match ?? undefined : undefined)
+      ),
+    [allHistory, match, currentInnings]
   );
 
-  const computedBalls = useMemo(() => {
-    if (typeof match?.balls === "number") return match.balls;
-    return history.filter((b) => b.isLegal !== false && b.extraType !== "WD" && b.extraType !== "NB").length;
-  }, [match?.balls, history]);
+  const inn2 = useMemo(
+    () =>
+      summarizeInnings(
+        allHistory,
+        2,
+        currentInnings === 2 ? match ?? undefined : undefined
+      ),
+    [allHistory, match, currentInnings]
+  );
+
+  const activeInnNo = inn2.hasData || currentInnings === 2 ? 2 : 1;
+  const activeHistory = useMemo(
+    () => allHistory.filter((b) => (b.innings || 1) === (tab === "scorecard" ? scorecardInn : activeInnNo)),
+    [allHistory, tab, scorecardInn, activeInnNo]
+  );
 
   const { batters, bowlers } = useMemo(() => {
     const batMap: Record<string, { name: string; runs: number; balls: number; fours: number; sixes: number }> = {};
     const bowlMap: Record<string, { name: string; balls: number; runs: number; wickets: number }> = {};
 
-    for (const ball of history) {
+    for (const ball of activeHistory) {
       const bName = ball.striker || "Batter";
       const bwName = ball.bowler || "Bowler";
       const r = Number(ball.runs || 0);
@@ -141,7 +202,7 @@ export default function MatchDetailPage() {
     }));
 
     return { batters: batList, bowlers: bowlList };
-  }, [history, match?.striker, match?.bowler]);
+  }, [activeHistory, match?.striker, match?.bowler]);
 
   const statusLine =
     match?.result ||
@@ -158,10 +219,22 @@ export default function MatchDetailPage() {
   ];
 
   return (
-    <div style={{ position: "fixed", inset: 0, width: "100vw", maxWidth: "100vw", margin: 0, padding: "0 0 84px 0", zIndex: 9999 }} className="overflow-y-auto overflow-x-hidden bg-[#f3f4f6] text-[#111827]">
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        width: "100vw",
+        maxWidth: "100vw",
+        margin: 0,
+        padding: "0 0 84px 0",
+        zIndex: 9999,
+      }}
+      className="overflow-y-auto overflow-x-hidden bg-[#f3f4f6] text-[#111827]"
+    >
       <header className="sticky top-0 z-20 w-full bg-[#009270] !text-white shadow-sm">
         <div className="flex w-full items-center justify-between px-4 py-3">
-          <Link href="/" className="text-lg font-bold leading-none !text-white !no-underline">←</Link>
+          <Link href="/" className="text-lg font-bold leading-none !text-white !no
+-underline">←</Link>
           <Link href="/" className="text-base font-extrabold tracking-tight !text-white !no-underline">Royal Cricket</Link>
           <Link href="/live-score" className="rounded-full bg-white px-3 py-1 text-[11px] font-extrabold !text-[#009270] !no-underline">LIVE CONSOLE</Link>
         </div>
@@ -189,28 +262,56 @@ export default function MatchDetailPage() {
 
       {tab === "live" && (
         <div className="w-full">
-          <section className="w-full bg-white px-4 pb-3 pt-4">
+          <section className="w-full bg-white px-4 pb-4 pt-4">
             <p className="!m-0 text-[13px] font-medium text-[#b91c1c]">{statusLine}</p>
-            <div className="mt-2">
-              <div className="text-sm font-bold text-gray-900">{battingTeam}</div>
-              <div className="mt-0.5 flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold tracking-tight text-gray-900">
-                  {runs}-{wickets}
-                </span>
-                <span className="text-base font-medium text-gray-500">
-                  ({ballsToOvers(computedBalls)})
-                </span>
+
+            {/* 1st Innings Full Score + CRR */}
+            <div className="mt-3 flex items-baseline justify-between gap-2 border-b border-gray-100 pb-2.5">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                  1st Innings · {inn1Team}
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-2">
+                  <span className="text-2xl font-extrabold text-gray-900">
+                    {inn1.runs}-{inn1.wickets}
+                  </span>
+                  <span className="text-sm font-medium text-gray-500">({inn1.overs} ov)</span>
+                </div>
               </div>
-              <div className="mt-2 text-xs font-medium text-gray-600">
-                CRR <span className="font-bold text-gray-900">{calcRunRate(runs, computedBalls)}</span>
-                {match?.overs ? <span className="ml-3 text-gray-500">Max {match.overs} Ov</span> : null}
+              <div className="text-right text-xs text-gray-600">
+                CRR <span className="font-bold text-gray-900">{inn1.crr}</span>
+              </div>
+            </div>
+
+            {/* 2nd Innings Full Score + CRR */}
+            <div className="mt-2.5 flex items-baseline justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                  2nd Innings · {inn2Team}
+                </div>
+                {inn2.hasData ? (
+                  <div className="mt-0.5 flex items-baseline gap-2">
+                    <span className="text-2xl font-extrabold text-gray-900">
+                      {inn2.runs}-{inn2.wickets}
+                    </span>
+                    <span className="text-sm font-medium text-gray-500">({inn2.overs} ov)</span>
+                  </div>
+                ) : (
+                  <div className="mt-0.5 text-sm font-semibold text-gray-400">Yet to bat</div>
+                )}
+              </div>
+              <div className="text-right text-xs text-gray-600">
+                CRR <span className="font-bold text-gray-900">{inn2.crr}</span>
+                {match?.overs ? (
+                  <div className="text-[11px] text-gray-400">Max {match.overs} Ov</div>
+                ) : null}
               </div>
             </div>
           </section>
 
           <section className="flex w-full items-center justify-between gap-2 border-y border-gray-200 bg-white px-4 py-2.5 text-[11px]">
             <span className="shrink-0 text-gray-600">
-              INNINGS <strong className="text-gray-900">{innings}</strong>
+              INNINGS <strong className="text-gray-900">{activeInnNo}</strong>
             </span>
             <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
               <span className="shrink-0 font-bold text-gray-700">{shortA}</span>
@@ -281,7 +382,29 @@ export default function MatchDetailPage() {
 
       {tab === "scorecard" && (
         <section className="w-full bg-white px-4 py-3 text-xs">
-          <div className="mb-3 font-bold text-gray-900">{battingTeam}: {runs}-{wickets} ({ballsToOvers(computedBalls)})</div>
+          <div className="mb-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => setScorecardInn(1)}
+              className={`rounded-md px-3 py-1.5 font-bold ${
+                scorecardInn === 1 ? "bg-[#009270] !text-white" : "bg-gray-100 !text-gray-700"
+              }`}
+            >
+              1st Inn: {inn1.runs}-{inn1.wickets} ({inn1.overs})
+            </button>
+            <button
+              type="button"
+              onClick={() => setScorecardInn(2)}
+              className={`rounded-md px-3 py-1.5 font-bold ${
+                scorecardInn === 2 ? "bg-[#009270] !text-white" : "bg-gray-100 !text-gray-700"
+              }`}
+            >
+              2nd Inn: {inn2.hasData ? `${inn2.runs}-${inn2.wickets} (${inn2.overs})` : "Yet to bat"}
+            </button>
+          </div>
+          <div className="mb-2 text-[11px] text-gray-600">
+            CRR: <strong className="text-gray-900">{scorecardInn === 1 ? inn1.crr : inn2.crr}</strong>
+          </div>
           {batters.map((b, i) => (
             <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] border-b border-gray-100 py-2">
               <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{b.name}</span>
@@ -313,7 +436,9 @@ export default function MatchDetailPage() {
 
       {(tab === "overs" || tab === "graphs") && (
         <section className="w-full bg-white px-4 py-8 text-center text-sm text-gray-600">
-          {tab === "overs" ? `Total balls bowled: ${computedBalls} (${ballsToOvers(computedBalls)} ov)` : "Graphs live scoring data ke saath update hongi."}
+          {tab === "overs"
+            ? `1st Inn: ${inn1.overs} ov (CRR ${inn1.crr}) · 2nd Inn: ${inn2.overs} ov (CRR ${inn2.crr})`
+            : "Graphs live scoring data ke saath update hongi."}
         </section>
       )}
 
