@@ -11,6 +11,8 @@ type TabKey = "info" | "live" | "scorecard" | "squads" | "overs" | "graphs";
 
 type BallRecord = {
   innings?: number;
+  over?: number;
+  ball?: number;
   striker?: string;
   nonStriker?: string;
   bowler?: string;
@@ -21,6 +23,7 @@ type BallRecord = {
   bowlerWicket?: boolean;
   wicketType?: string;
   isLegal?: boolean;
+  commentary?: string;
 };
 
 type MatchDoc = {
@@ -58,11 +61,17 @@ function calcRR(runs = 0, balls = 0): string {
   return balls ? ((runs * 6) / balls).toFixed(2) : "0.00";
 }
 
-function buildInningsData(allBalls: BallRecord[], innNo: number, squad: string[], fallback?: { runs?: number; wickets?: number; balls?: number }) {
+function buildInningsData(
+  allBalls: BallRecord[],
+  innNo: number,
+  squad: string[],
+  fallback?: { runs?: number; wickets?: number; balls?: number }
+) {
   const arr = allBalls.filter((b) => (b.innings || 1) === innNo);
   const batMap: Record<string, { name: string; runs: number; balls: number; fours: number; sixes: number; outText: string }> = {};
   const bowlMap: Record<string, { name: string; balls: number; maidens: number; runs: number; wickets: number }> = {};
   const fow: { batter: string; score: string; over: string }[] = [];
+  const commFeed: { overLabel: string; badge: string; badgeType: "four" | "six" | "wicket" | "normal"; text: string }[] = [];
   const extras = { total: 0, b: 0, lb: 0, w: 0, nb: 0 };
 
   let totalRuns = 0;
@@ -119,7 +128,25 @@ function buildInningsData(allBalls: BallRecord[], innNo: number, squad: string[]
     if (bName === curP.p1) { curP.p1R += r; if (legal) curP.p1B += 1; }
     else if (bName === curP.p2) { curP.p2R += r; if (legal) curP.p2B += 1; }
 
-    if (ball.isWicket || ball.bowlerWicket) {
+    const isWkt = Boolean(ball.isWicket || ball.bowlerWicket);
+    const ovStr = typeof ball.over === "number" && typeof ball.ball === "number" ? `${ball.over}.${ball.ball}` : ballsToOvers(legalBalls);
+    const badge = isWkt ? "W" : exType ? `${exType}${r + ex > 1 ? `+${r + ex}` : ""}` : String(r);
+    const badgeType = isWkt ? "wicket" : r === 6 ? "six" : r === 4 ? "four" : "normal";
+    const autoText = isWkt
+      ? `${bwName} to ${bName}, OUT! ${ball.wicketType || "Wicket"} — score ${totalRuns}-${totalWkts + 1}.`
+      : r === 6
+      ? `${bwName} to ${bName}, SIX! Bada shot boundary ke bahar.`
+      : r === 4
+      ? `${bwName} to ${bName}, FOUR! Clean boundary.`
+      : exType
+      ? `${bwName} to ${bName}, ${exType} (${r + ex} run${r + ex === 1 ? "" : "s"}).`
+      : r === 0
+      ? `${bwName} to ${bName}, no run.`
+      : `${bwName} to ${bName}, ${r} run${r === 1 ? "" : "s"}.`;
+
+    commFeed.push({ overLabel: ovStr, badge, badgeType, text: ball.commentary || autoText });
+
+    if (isWkt) {
       totalWkts += 1;
       batMap[bName].outText = ball.wicketType ? `${ball.wicketType} b ${bwName}` : `b ${bwName}`;
       bowlMap[bwName].wickets += 1;
@@ -140,6 +167,8 @@ function buildInningsData(allBalls: BallRecord[], innNo: number, squad: string[]
     runs, wickets, balls, overs: ballsToOvers(balls), crr: calcRR(runs, balls),
     hasData: arr.length > 0 || runs > 0 || balls > 0,
     extras, fow, partnerships, yetToBat,
+    currentPartnership: partnerships.length ? partnerships[partnerships.length - 1] : null,
+    commentary: commFeed.reverse(),
     batters: Object.values(batMap).map((b) => ({ ...b, sr: b.balls ? ((b.runs * 100) / b.balls).toFixed(2) : "0.00" })),
     bowlers: Object.values(bowlMap).map((bw) => ({ ...bw, overs: ballsToOvers(bw.balls), eco: calcRR(bw.runs, bw.balls) })),
   };
@@ -148,7 +177,7 @@ function buildInningsData(allBalls: BallRecord[], innNo: number, squad: string[]
 export default function MatchDetailPage() {
   const params = useParams<{ id: string }>();
   const matchId = params?.id ?? "";
-  const [tab, setTab] = useState<TabKey>("scorecard");
+  const [tab, setTab] = useState<TabKey>("live");
   const [scoreInn, setScoreInn] = useState<number>(1);
   const [match, setMatch] = useState<MatchDoc | null>(null);
 
@@ -161,6 +190,8 @@ export default function MatchDetailPage() {
 
   const teamA = match?.teamA || "Royal Cricket Bedauli";
   const teamB = match?.teamB || "Bhaskunda";
+  const shortA = teamA.slice(0, 3).toUpperCase();
+  const shortB = teamB.slice(0, 3).toUpperCase();
   const tournament = match?.tournamentName || "Royal Cricket Bedauli";
   const scheduleLabel = formatTournamentSchedule(match ?? {});
   const curInn = Number(match?.innings || 1);
@@ -177,6 +208,7 @@ export default function MatchDetailPage() {
   const viewInn = scoreInn === 2 ? inn2 : inn1;
   const viewTeam = scoreInn === 2 ? inn2Team : inn1Team;
   const liveInn = inn2.hasData || curInn === 2 ? inn2 : inn1;
+  const liveTeam = inn2.hasData || curInn === 2 ? inn2Team : inn1Team;
   const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
   const tabs: { key: TabKey; label: string }[] = [
@@ -205,6 +237,100 @@ export default function MatchDetailPage() {
         </nav>
       </header>
 
+      {tab === "live" && (
+        <div className="w-full">
+          <section className="w-full bg-white px-4 pb-3 pt-4">
+            <p className="!m-0 text-[13px] font-medium text-[#b91c1c]">{statusLine}</p>
+            <div className="mt-2.5">
+              <div className="text-sm font-bold text-gray-900">{liveTeam}</div>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold tracking-tight text-gray-900">{liveInn.runs}-{liveInn.wickets}</span>
+                <span className="text-base font-medium text-gray-500">({liveInn.overs})</span>
+              </div>
+              <div className="mt-1.5 flex items-center gap-4 text-xs text-gray-600">
+                <span>CRR <strong className="text-gray-900">{liveInn.crr}</strong></span>
+                {inn2.hasData && <span>1st Inn: <strong className="text-gray-900">{inn1Team} {inn1.runs}-{inn1.wickets} ({inn1.overs})</strong></span>}
+              </div>
+            </div>
+          </section>
+
+          <section className="flex w-full items-center justify-between gap-2 border-y border-gray-200 bg-white px-4 py-2.5 text-[11px]">
+            <span className="shrink-0 text-gray-600">
+              P&apos;SHIP <strong className="text-gray-900">{liveInn.currentPartnership ? `${liveInn.currentPartnership.runs}(${liveInn.currentPartnership.balls})` : "0(0)"}</strong>
+            </span>
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
+              <span className="shrink-0 font-bold text-gray-700">{shortA} 50%</span>
+              <div className="flex h-1.5 w-20 overflow-hidden rounded-full bg-gray-200">
+                <div className="w-1/2 bg-[#eab308]" /><div className="w-1/2 bg-[#111827]" />
+              </div>
+              <span className="shrink-0 font-bold text-gray-700">50% {shortB}</span>
+            </div>
+            <button type="button" onClick={() => setTab("scorecard")} className="shrink-0 !bg-transparent p-0 font-bold !text-[#1d4ed8]">More</button>
+          </section>
+
+          <section className="w-full bg-white px-4 py-3 text-xs">
+            <div className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] border-b border-gray-100 pb-2 text-gray-500">
+              <span>Batter</span><span className="text-right">R</span><span className="text-right">B</span><span className="text-right">4s</span><span className="text-right">6s</span><span className="text-right">SR</span>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {liveInn.batters.length ? liveInn.batters.slice(-2).map((b, i) => (
+                <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] items-center py-2.5">
+                  <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{b.name}{match?.striker === b.name ? " *" : ""}</span>
+                  <span className="text-right font-bold text-gray-900">{b.runs}</span>
+                  <span className="text-right text-gray-700">{b.balls}</span>
+                  <span className="text-right text-gray-700">{b.fours}</span>
+                  <span className="text-right text-gray-700">{b.sixes}</span>
+                  <span className="text-right text-gray-700">{b.sr}</span>
+                </div>
+              )) : <p className="py-2.5 text-gray-500">Waiting for live batting data...</p>}
+            </div>
+
+            <div className="mt-4 grid grid-cols-[1fr_32px_28px_32px_28px_46px] border-b border-gray-100 pb-2 text-gray-500">
+              <span>Bowler</span><span className="text-right">O</span><span className="text-right">M</span><span className="text-right">R</span><span className="text-right">W</span><span className="text-right">ECO</span>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {liveInn.bowlers.length ? liveInn.bowlers.slice(-1).map((bw, i) => (
+                <div key={i} className="grid grid-cols-[1fr_32px_28px_32px_28px_46px] items-center py-2.5">
+                  <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{bw.name} *</span>
+                  <span className="text-right text-gray-700">{bw.overs}</span>
+                  <span className="text-right text-gray-700">{bw.maidens}</span>
+                  <span className="text-right text-gray-700">{bw.runs}</span>
+                  <span className="text-right font-bold text-gray-900">{bw.wickets}</span>
+                  <span className="text-right text-gray-700">{bw.eco}</span>
+                </div>
+              )) : <p className="py-2.5 text-gray-500">Waiting for live bowling data...</p>}
+            </div>
+          </section>
+
+          <section className="mt-1.5 flex w-full gap-2.5 overflow-x-auto bg-white px-4 py-3 text-xs font-semibold text-gray-700">
+            <button type="button" onClick={() => setTab("graphs")} className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800">◔ Graphs</button>
+            <Link href="/records" className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800 !no-underline">↗ Series Stats</Link>
+            <Link href="/matches" className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800 !no-underline">▦ Schedule</Link>
+          </section>
+
+          {/* Real Ball-by-Ball Commentary */}
+          <section className="mt-2 w-full bg-white px-4 py-3">
+            <h2 className="border-b border-gray-100 pb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Live Commentary</h2>
+            <div className="divide-y divide-gray-100">
+              {liveInn.commentary.length ? liveInn.commentary.slice(0, 30).map((c, idx) => (
+                <div key={idx} className="flex items-start gap-3 py-3 text-xs">
+                  <div className="flex w-10 shrink-0 flex-col items-center gap-1">
+                    <span className="font-bold text-gray-700">{c.overLabel}</span>
+                    <span className={`flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                      c.badgeType === "wicket" ? "bg-[#dc2626] text-white" :
+                      c.badgeType === "six" ? "bg-[#7c3aed] text-white" :
+                      c.badgeType === "four" ? "bg-[#009270] text-white" :
+                      "bg-gray-100 text-gray-800"
+                    }`}>{c.badge}</span>
+                  </div>
+                  <p className="!m-0 flex-1 leading-relaxed text-gray-800">{c.text}</p>
+                </div>
+              )) : <p className="py-4 text-xs text-gray-500">Ball-by-ball commentary match shuru hone par yahan live aayegi.</p>}
+            </div>
+          </section>
+        </div>
+      )}
+
       {tab === "scorecard" && (
         <div className="w-full bg-white text-xs">
           <div className="px-4 pb-3 pt-3">
@@ -214,12 +340,10 @@ export default function MatchDetailPage() {
               <button type="button" onClick={() => setScoreInn(2)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${scoreInn === 2 ? "bg-[#009270] !text-white" : "bg-[#e5ece9] !text-[#1f2937]"}`}>{inn2Team} (2nd Inn)</button>
             </div>
           </div>
-
           <div className="flex items-center justify-between bg-[#007a5e] px-4 py-2.5 text-sm font-bold text-white">
             <span>{viewTeam} {scoreInn === 1 ? "1st" : "2nd"} Innings</span>
             <span>{viewInn.runs}-{viewInn.wickets} ({viewInn.overs} Ov)</span>
           </div>
-
           <div className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">
             <span>Batter</span><span className="text-right">R</span><span className="text-right">B</span><span className="text-right">4s</span><span className="text-right">6s</span><span className="text-right">SR</span>
           </div>
@@ -227,60 +351,37 @@ export default function MatchDetailPage() {
             {viewInn.batters.length ? viewInn.batters.map((b, i) => (
               <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] items-center px-4 py-2.5">
                 <div className="pr-2"><div className="font-semibold text-[#1d4ed8]">{b.name}</div><div className="text-[11px] text-gray-500">{b.outText}</div></div>
-                <span className="text-right font-bold text-gray-900">{b.runs}</span>
-                <span className="text-right text-gray-700">{b.balls}</span>
-                <span className="text-right text-gray-700">{b.fours}</span>
-                <span className="text-right text-gray-700">{b.sixes}</span>
-                <span className="text-right text-gray-700">{b.sr}</span>
+                <span className="text-right font-bold text-gray-900">{b.runs}</span><span className="text-right">{b.balls}</span><span className="text-right">{b.fours}</span><span className="text-right">{b.sixes}</span><span className="text-right">{b.sr}</span>
               </div>
             )) : <p className="px-4 py-3 text-gray-500">Yet to bat</p>}
           </div>
-
           <div className="flex items-center justify-between border-t border-gray-200 px-4 py-2.5">
             <span className="font-bold text-gray-900">Extras</span>
             <span><strong>{viewInn.extras.total}</strong> (b {viewInn.extras.b}, lb {viewInn.extras.lb}, w {viewInn.extras.w}, nb {viewInn.extras.nb}, p 0)</span>
           </div>
           <div className="flex items-center justify-between bg-[#e6f4ee] px-4 py-2.5 font-bold text-gray-900">
-            <span>Total</span>
-            <span>{viewInn.runs}-{viewInn.wickets} ({viewInn.overs} Overs, RR: {viewInn.crr})</span>
+            <span>Total</span><span>{viewInn.runs}-{viewInn.wickets} ({viewInn.overs} Overs, RR: {viewInn.crr})</span>
           </div>
-
-          {viewInn.yetToBat.length > 0 && (
-            <div className="border-b border-gray-200 px-4 py-3">
-              <div className="font-bold text-gray-900">Yet to Bat</div>
-              <p className="mt-1 leading-relaxed text-[#1d4ed8]">{viewInn.yetToBat.join(", ")}</p>
-            </div>
-          )}
-
           <div className="grid grid-cols-[1fr_32px_28px_32px_28px_46px] bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">
             <span>Bowler</span><span className="text-right">O</span><span className="text-right">M</span><span className="text-right">R</span><span className="text-right">W</span><span className="text-right">ECO</span>
           </div>
           <div className="divide-y divide-gray-100">
             {viewInn.bowlers.map((bw, i) => (
               <div key={i} className="grid grid-cols-[1fr_32px_28px_32px_28px_46px] items-center px-4 py-2.5">
-                <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{bw.name}</span>
-                <span className="text-right">{bw.overs}</span>
-                <span className="text-right">{bw.maidens}</span>
-                <span className="text-right">{bw.runs}</span>
-                <span className="text-right font-bold text-gray-900">{bw.wickets}</span>
-                <span className="text-right">{bw.eco}</span>
+                <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{bw.name}</span><span className="text-right">{bw.overs}</span><span className="text-right">{bw.maidens}</span><span className="text-right">{bw.runs}</span><span className="text-right font-bold">{bw.wickets}</span><span className="text-right">{bw.eco}</span>
               </div>
             ))}
           </div>
-
           <div className="grid grid-cols-[1fr_70px_60px] bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">
             <span>Fall of Wickets</span><span className="text-right">Score</span><span className="text-right">Over</span>
           </div>
           <div className="divide-y divide-gray-100">
             {viewInn.fow.length ? viewInn.fow.map((f, i) => (
               <div key={i} className="grid grid-cols-[1fr_70px_60px] px-4 py-2.5">
-                <span className="font-semibold text-[#1d4ed8]">{f.batter}</span>
-                <span className="text-right">{f.score}</span>
-                <span className="text-right">{f.over}</span>
+                <span className="font-semibold text-[#1d4ed8]">{f.batter}</span><span className="text-right">{f.score}</span><span className="text-right">{f.over}</span>
               </div>
             )) : <p className="px-4 py-2.5 text-gray-500">No wickets yet</p>}
           </div>
-
           <div className="bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">Partnerships</div>
           <div className="divide-y divide-gray-100">
             {viewInn.partnerships.length ? viewInn.partnerships.map((p, i) => (
@@ -291,34 +392,7 @@ export default function MatchDetailPage() {
               </div>
             )) : <p className="px-4 py-2.5 text-gray-500">No partnership data yet</p>}
           </div>
-
-          <div className="bg-[#e8f5e9] px-4 py-2 text-xs font-bold uppercase text-[#1b5e20]">INFO</div>
-          <div className="divide-y divide-gray-100 px-4">
-            <div className="flex justify-between py-2.5"><span className="font-bold">Match</span><span>{teamA} vs {teamB}</span></div>
-            <div className="flex justify-between py-2.5"><span className="font-bold">Series</span><span>{tournament}</span></div>
-            <div className="flex justify-between py-2.5"><span className="font-bold">Venue</span><span>{match?.venue || "Bedauli"}</span></div>
-          </div>
         </div>
-      )}
-
-      {tab === "live" && (
-        <section className="w-full bg-white px-4 py-4 text-xs">
-          <p className="!m-0 text-[13px] font-medium text-[#b91c1c]">{statusLine}</p>
-          <div className="mt-3 flex justify-between border-b border-gray-100 pb-2">
-            <div><div className="text-gray-500">1st Inn · {inn1Team}</div><div className="text-xl font-extrabold">{inn1.runs}-{inn1.wickets} <span className="text-sm font-normal text-gray-500">({inn1.overs})</span></div></div>
-            <div className="text-right">CRR <strong>{inn1.crr}</strong></div>
-          </div>
-          <div className="mt-2 flex justify-between">
-            <div><div className="text-gray-500">2nd Inn · {inn2Team}</div><div className="text-xl font-extrabold">{inn2.hasData ? `${inn2.runs}-${inn2.wickets}` : "Yet to bat"} {inn2.hasData && <span className="text-sm font-normal text-gray-500">({inn2.overs})</span>}</div></div>
-            <div className="text-right">CRR <strong>{inn2.crr}</strong></div>
-          </div>
-          <div className="mt-4 font-bold text-gray-700">Current Batters ({liveInn.batters.length})</div>
-          {liveInn.batters.slice(-2).map((b, i) => (
-            <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] border-b border-gray-100 py-2">
-              <span className="font-semibold text-[#1d4ed8]">{b.name}</span><span className="text-right font-bold">{b.runs}</span><span className="text-right">{b.balls}</span><span className="text-right">{b.fours}</span><span className="text-right">{b.sixes}</span><span className="text-right">{b.sr}</span>
-            </div>
-          ))}
-        </section>
       )}
 
       {tab === "squads" && (
