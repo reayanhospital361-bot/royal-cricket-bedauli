@@ -116,7 +116,9 @@ export function PublicNav() {
           })}
         </div>
       </nav>
-    </header>
+    
+          <a href="/login" className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#009270] shadow-sm hover:bg-emerald-50">Log In</a>
+        </header>
   );
 }
 
