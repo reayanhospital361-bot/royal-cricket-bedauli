@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import MatchOversGraphs from "@/components/MatchOversGraphs";
 import { useParams } from "next/navigation";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -482,9 +483,16 @@ export default function MatchDetailPage() {
       )}
 
       {(tab === "overs" || tab === "graphs") && (
-        <section className="w-full bg-white px-4 py-8 text-center text-sm text-gray-600">
-          {tab === "overs" ? `1st Inn: ${inn1.overs} ov (CRR ${inn1.crr}) · 2nd Inn: ${inn2.overs} ov (CRR ${inn2.crr})` : "Graphs live scoring data ke saath update hongi."}
-        </section>
+        <MatchOversGraphs
+          tab={tab}
+          allHistory={allHistory}
+          inn1Team={inn1Team}
+          inn2Team={inn2Team}
+          inn1={inn1}
+          inn2={inn2}
+          scoreInn={scoreInn}
+          setScoreInn={setScoreInn}
+        />
       )}
 
       <footer className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around border-t border-gray-200 bg-white py-2 text-[11px] font-medium text-gray-600">
