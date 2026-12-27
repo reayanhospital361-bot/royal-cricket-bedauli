@@ -140,7 +140,7 @@ export default function MatchDetailPage() {
   ];
 
   return (
-    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f3f4f6] pb-24 text-[#111827]">
+    <main className="fixed inset-0 z-40 w-screen overflow-y-auto overflow-x-hidden bg-[#f3f4f6] pb-24 text-[#111827]">
       <header className="sticky top-0 z-20 w-full bg-[#009270] !text-white shadow-sm">
         <div className="flex w-full items-center justify-between px-4 py-3">
           <Link href="/" className="text-lg font-bold leading-none !text-white !no-underline">
