@@ -1,12 +1,42 @@
 import type { ReactNode } from "react";
 
 const LIVE_SCORE_CSS = `
-/* Cricbuzz clean white background & typography */
-[data-rcb-live] {
+/* 1. Full-width Edge-to-Edge Flat Cricbuzz Canvas */
+[data-rcb-live],
+[data-rcb-live] main {
   background-color: #ffffff !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  max-width: 100% !important;
 }
 
-/* Active Innings Pill (Cricbuzz Green #009270 + White text) */
+/* Remove card padding, rounded boxes & shadows on content wrappers */
+[data-rcb-live] main > div,
+[data-rcb-live] section,
+[data-rcb-live] [class*="rounded-2xl"],
+[data-rcb-live] [class*="rounded-xl"] {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
+
+[data-rcb-live] [class*="px-3"],
+[data-rcb-live] [class*="px-4"],
+[data-rcb-live] [class*="p-4"],
+[data-rcb-live] [class*="p-3"] {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* Keep clean inner padding only for headers, status text & compact bars */
+[data-rcb-live] header,
+[data-rcb-live] nav {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+/* 2. Compact Left-Aligned Innings Pills (Cricbuzz style) */
 [data-rcb-live] button[class*="bg-[#00"],
 [data-rcb-live] button[class*="bg-emerald-"],
 [data-rcb-live] button[class*="bg-teal-"],
@@ -15,6 +45,8 @@ const LIVE_SCORE_CSS = `
   color: #ffffff !important;
   border-radius: 9999px !important;
   font-weight: 700 !important;
+  font-size: 12px !important;
+  padding: 6px 14px !important;
 }
 [data-rcb-live] button[class*="bg-[#00"] *,
 [data-rcb-live] button[class*="bg-emerald-"] *,
@@ -23,20 +55,22 @@ const LIVE_SCORE_CSS = `
   color: #ffffff !important;
 }
 
-/* Inactive Innings Pill (Cricbuzz Light Grey) */
 [data-rcb-live] button[class*="bg-white"],
 [data-rcb-live] button[class*="bg-slate-1"] {
   background-color: #e2e8f0 !important;
   color: #1e293b !important;
   border-radius: 9999px !important;
   font-weight: 700 !important;
+  font-size: 12px !important;
+  padding: 6px 14px !important;
 }
 
-/* Cricbuzz Light Grey Table Headers (Batter R B 4s 6s / Bowler O M R W) */
+/* 3. Edge-to-Edge Cricbuzz Tables */
 [data-rcb-live] table {
   border-collapse: collapse !important;
   width: 100% !important;
   background-color: #ffffff !important;
+  margin: 0 !important;
 }
 [data-rcb-live] thead,
 [data-rcb-live] thead tr,
@@ -46,22 +80,23 @@ const LIVE_SCORE_CSS = `
   color: #334155 !important;
   font-size: 12px !important;
   font-weight: 700 !important;
+  padding: 8px 10px !important;
   border-bottom: 1px solid #cbd5e1 !important;
 }
 [data-rcb-live] thead th * {
   color: #334155 !important;
 }
 
-/* Flat Cricbuzz Rows */
+/* Flat Dense Cricbuzz Rows */
 [data-rcb-live] tbody tr {
   background-color: #ffffff !important;
-  border-bottom: 1px solid #f1f5f9 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
 }
 [data-rcb-live] tbody td {
   color: #1e293b !important;
   font-size: 13px !important;
+  padding: 9px 10px !important;
 }
-/* First column: Player Name in Cricbuzz Blue */
 [data-rcb-live] tbody td:first-child {
   color: #1d4ed8 !important;
   font-weight: 600 !important;
@@ -73,7 +108,6 @@ const LIVE_SCORE_CSS = `
   font-weight: 400 !important;
   font-size: 11px !important;
 }
-/* Runs / Wickets Bold */
 [data-rcb-live] tbody td:nth-child(2) {
   color: #0f172a !important;
   font-weight: 800 !important;
