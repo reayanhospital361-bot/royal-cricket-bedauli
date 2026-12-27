@@ -23,10 +23,28 @@ function pickActiveMatch(arr: AnyObj[]): AnyObj | null {
   return (done.length > 0 ? done : arr)[0] || null;
 }
 
+function oversToBalls(ovStr: string): number {
+  const clean = ovStr.replace(/[^\d.]/g, "");
+  if (!clean) return 0;
+  const [o, b] = clean.split(".");
+  return (parseInt(o || "0", 10) || 0) * 6 + (parseInt(b || "0", 10) || 0);
+}
+
+function ballsToOvers(totalBalls: number): string {
+  const o = Math.floor(totalBalls / 6);
+  const b = totalBalls % 6;
+  return `${o}.${b}`;
+}
+
 export default function CricbuzzScorecardBar() {
   const barRef = useRef<HTMLDivElement>(null);
   const [matches, setMatches] = useState<AnyObj[]>([]);
   const [activeInn, setActiveInn] = useState<1 | 2>(1);
+  const [calcScore, setCalcScore] = useState<{ runs: number; wkts: number; overs: string }>({
+    runs: 0,
+    wkts: 0,
+    overs: "0.0",
+  });
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, "matches"), (snap) => {
@@ -37,12 +55,11 @@ export default function CricbuzzScorecardBar() {
 
   const match = useMemo(() => pickActiveMatch(matches), [matches]);
 
-  // Detect active innings tab + auto-add SR column to Batting table
   useEffect(() => {
     const syncUI = () => {
       const root = barRef.current?.closest("[data-rcb-live]") || document.body;
 
-      // 1. Check which innings button is active
+      // 1. Detect active innings tab
       const btns = Array.from(root.querySelectorAll("button"));
       for (const b of btns) {
         const txt = (b.textContent || "").toLowerCase();
@@ -56,11 +73,18 @@ export default function CricbuzzScorecardBar() {
         else if (isActive && txt.includes("1st")) setActiveInn(1);
       }
 
-      // 2. Add SR column to Batting table if missing
+      // 2. Read Batting & Bowling tables for exact Runs, Wickets, Overs + SR column
       const tables = Array.from(root.querySelectorAll("table"));
       const batTable = tables.find((t) =>
         (t.querySelector("thead")?.textContent || "").toLowerCase().includes("batter")
       );
+      const bowlTable = tables.find((t) =>
+        (t.querySelector("thead")?.textContent || "").toLowerCase().includes("bowler")
+      );
+
+      let batRuns = 0;
+      let outCount = 0;
+
       if (batTable) {
         const headRow = batTable.querySelector("thead tr");
         if (headRow && !(headRow.textContent || "").toUpperCase().includes("SR")) {
@@ -70,12 +94,23 @@ export default function CricbuzzScorecardBar() {
           th.style.padding = "8px 10px";
           headRow.appendChild(th);
         }
+
         const rows = Array.from(batTable.querySelectorAll("tbody tr"));
         rows.forEach((tr) => {
           const tds = Array.from(tr.querySelectorAll("td"));
+          if (tds.length < 3) return;
+          const rawCell = (tds[0].innerText || tds[0].textContent || "").trim().toLowerCase();
+          if (!rawCell || rawCell.includes("no ") || rawCell.includes("abhi")) return;
+
+          const r = parseInt((tds[1].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
+          const b = parseInt((tds[2].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
+          batRuns += r;
+
+          const isNotOut = rawCell.includes("not out") || rawCell.includes("batting") || rawCell.includes("*");
+          if (!isNotOut) outCount += 1;
+
+          // Auto-fill SR cell
           if (tds.length === 5) {
-            const r = parseInt((tds[1].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
-            const b = parseInt((tds[2].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
             const sr = b > 0 ? ((r / b) * 100).toFixed(2) : "0.00";
             const td = document.createElement("td");
             td.textContent = sr;
@@ -85,12 +120,34 @@ export default function CricbuzzScorecardBar() {
             td.style.color = "#334155";
             tr.appendChild(td);
           } else if (tds.length === 6 && tds[5].getAttribute("data-sr-cell") === "1") {
-            const r = parseInt((tds[1].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
-            const b = parseInt((tds[2].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
             tds[5].textContent = b > 0 ? ((r / b) * 100).toFixed(2) : "0.00";
           }
         });
       }
+
+      let bowlRuns = 0;
+      let bowlWkts = 0;
+      let totalBalls = 0;
+
+      if (bowlTable) {
+        const rows = Array.from(bowlTable.querySelectorAll("tbody tr"));
+        rows.forEach((tr) => {
+          const tds = Array.from(tr.querySelectorAll("td"));
+          if (tds.length < 5) return;
+          const name = (tds[0].textContent || "").trim().toLowerCase();
+          if (!name || name.includes("no ") || name.includes("abhi")) return;
+
+          totalBalls += oversToBalls(tds[1].textContent || "0");
+          bowlRuns += parseInt((tds[3].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
+          bowlWkts += parseInt((tds[4].textContent || "0").replace(/[^\d]/g, ""), 10) || 0;
+        });
+      }
+
+      setCalcScore({
+        runs: Math.max(batRuns, bowlRuns),
+        wkts: Math.max(outCount, bowlWkts),
+        overs: ballsToOvers(totalBalls),
+      });
     };
 
     syncUI();
@@ -100,28 +157,9 @@ export default function CricbuzzScorecardBar() {
 
   if (!match) return null;
 
-  const innData: AnyObj =
-    (activeInn === 2 ? match.innings2 : match.innings1) ||
-    (Array.isArray(match.innings) ? match.innings[activeInn - 1] : null) ||
-    {};
-
   const teamName =
-    innData?.battingTeam ||
     (activeInn === 2 ? match.teamB || match.team2 : match.teamA || match.team1) ||
     (activeInn === 2 ? "Team B" : "Team A");
-
-  const runs = innData?.runs ?? innData?.score ?? (activeInn === 1 ? match.scoreA : match.scoreB);
-  const wkts = innData?.wickets ?? innData?.wkts;
-  const overs = innData?.overs ?? innData?.oversText;
-
-  let scoreDisplay = "";
-  if (typeof runs === "string" && runs.includes("/")) {
-    scoreDisplay = runs.replace("/", "-");
-  } else if (runs !== undefined && runs !== null) {
-    scoreDisplay = `${runs}-${wkts ?? 0}`;
-  } else {
-    scoreDisplay = activeInn === 1 ? match.scoreA || "0-0" : match.scoreB || "0-0";
-  }
 
   return (
     <div
@@ -133,8 +171,7 @@ export default function CricbuzzScorecardBar() {
         {teamName} {activeInn === 1 ? "1st Innings" : "2nd Innings"}
       </span>
       <span className="text-sm font-black" style={{ color: "#ffffff" }}>
-        {scoreDisplay}
-        {overs ? ` (${overs} Ov)` : ""}
+        {calcScore.runs}-{calcScore.wkts} ({calcScore.overs} Ov)
       </span>
     </div>
   );
