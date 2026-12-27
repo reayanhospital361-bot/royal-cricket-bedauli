@@ -1,4 +1,6 @@
 "use client";
+
+import MatchFormatOversSection from "@/components/MatchFormatOversSection";
 import { useState } from "react";
 import { addDoc, collection } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -45,6 +47,7 @@ export default function AddTournamentForm({ onClose, onCreated }: { onClose: () 
   const [ballType, setBallType] = useState("Tennis");
   const [pitchType, setPitchType] = useState("TURF");
   const [matchType, setMatchType] = useState("Limited Overs");
+  const [overs, setOvers] = useState<number>(20);
   const [needMoreTeams, setNeedMoreTeams] = useState(false);
   const [needOfficials, setNeedOfficials] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -208,6 +211,7 @@ export default function AddTournamentForm({ onClose, onCreated }: { onClose: () 
                 </button>
               ))}
             </div>
+      <MatchFormatOversSection matchType={matchType || "T20"} overs={Number(overs || 20)} onChangeMatchType={(v) => { if (typeof setMatchType === "function") setMatchType(v); }} onChangeOvers={(n) => { if (typeof setOvers === "function") setOvers(n); }} />
           </div>
 
           <div className="space-y-3 pt-1">
