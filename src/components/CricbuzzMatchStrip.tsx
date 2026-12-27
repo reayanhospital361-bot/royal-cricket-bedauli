@@ -61,7 +61,7 @@ export default function CricbuzzMatchStrip() {
           const tA = m.teamA || m.team1 || "Team A";
           const tB = m.teamB || m.team2 || "Team B";
           const tour = m.tournamentName || m.series || m.title || "Royal Cricket Bedauli";
-          const href = st === "LIVE" ? "/live-score" : st === "RESULT" ? "/scorecards" : "/matches";
+          const href = `/live-score?matchId=${m.id}`;
 
           const pillBg = st === "LIVE" ? "#dc2626" : st === "RESULT" ? "#009270" : "#334155";
           const pillLabel = st === "LIVE" ? "LIVE" : m.overs ? `${m.overs} Ov` : st === "RESULT" ? "Result" : "Match";

@@ -77,7 +77,14 @@ function shortTeamName(name = "") {
 }
 
 
-function __pickOneMatch<T extends { status?: string }>(arr: T[]): T[] {
+function __pickOneMatch<T extends { id?: string; status?: string }>(arr: T[]): T[] {
+  if (typeof window !== "undefined") {
+    const mid = new URLSearchParams(window.location.search).get("matchId");
+    if (mid) {
+      const found = arr.find((m) => m.id === mid);
+      if (found) return [found];
+    }
+  }
   const live = arr.filter((m) => String(m.status || "").toLowerCase() === "live");
   return (live.length > 0 ? live : arr).slice(0, 1);
 }
