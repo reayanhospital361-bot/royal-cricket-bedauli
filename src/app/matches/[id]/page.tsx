@@ -220,6 +220,7 @@ export default function MatchDetailPage() {
   }, []);
   const [teamsDocs, setTeamsDocs] = useState<Array<{ name?: string; players?: Array<string | { name?: string; role?: string }> }>>([]);
   const [playerDocs, setPlayerDocs] = useState<Array<{ name?: string; teamName?: string; role?: string }>>([]);
+  const [tournamentDocs, setTournamentDocs] = useState<Array<Record<string, any>>>([]);
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, "teams"), (snap) => {
@@ -228,7 +229,10 @@ export default function MatchDetailPage() {
     const u2 = onSnapshot(collection(db, "players"), (snap) => {
       setPlayerDocs(snap.docs.map((d) => d.data() as { name?: string; teamName?: string; role?: string }));
     }, () => {});
-    return () => { u1(); u2(); };
+    const u3 = onSnapshot(collection(db, "tournaments"), (snap) => {
+      setTournamentDocs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, () => {});
+    return () => { u1(); u2(); u3(); };
   }, []);
 
   useEffect(() => {
@@ -298,7 +302,12 @@ export default function MatchDetailPage() {
   const viewTeam = scoreInn === 2 ? inn2Team : inn1Team;
   const liveInn = inn2.hasData || curInn === 2 ? inn2 : inn1;
   const liveTeam = inn2.hasData || curInn === 2 ? inn2Team : inn1Team;
-  const matchStartTs = useMemo(() => parseMatchTimestamp(match as Record<string, any> | null), [match]);
+  const matchStartTs = useMemo(() => {
+    const direct = parseMatchTimestamp(match as Record<string, any> | null);
+    if (direct) return direct;
+    const t = tournamentDocs.find((x) => x.startDate || x.scheduledAt) || tournamentDocs[0] || null;
+    return parseMatchTimestamp(t);
+  }, [match, tournamentDocs]);
   const countdownText = useMemo(() => formatCountdown(matchStartTs, nowMs), [matchStartTs, nowMs]);
   const startLabelText = useMemo(() => formatStartLabel(matchStartTs, scheduleLabel), [matchStartTs, scheduleLabel]);
   const isUpcoming = !inn1.hasData && !inn2.hasData && !match?.result && (match?.status || "upcoming").toLowerCase() !== "completed";
