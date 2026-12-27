@@ -53,6 +53,17 @@ type MatchDoc = {
   result?: string;
 };
 
+function formatCountdown(targetIso?: string, nowMs = Date.now()): string | null {
+  if (!targetIso) return null;
+  const ts = Date.parse(targetIso);
+  if (Number.isNaN(ts) || ts <= nowMs) return null;
+  const diff = Math.floor((ts - nowMs) / 1000);
+  const h = String(Math.floor(diff / 3600)).padStart(2, "0");
+  const m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+  const sec = String(diff % 60).padStart(2, "0");
+  return `${h}h : ${m}m : ${sec}s`;
+}
+
 function ballsToOvers(balls = 0): string {
   const b = Math.max(0, Number(balls) || 0);
   return `${Math.floor(b / 6)}.${b % 6}`;
@@ -181,6 +192,11 @@ export default function MatchDetailPage() {
   const [tab, setTab] = useState<TabKey>("live");
   const [scoreInn, setScoreInn] = useState<number>(1);
   const [match, setMatch] = useState<MatchDoc | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
   const [teamsDocs, setTeamsDocs] = useState<Array<{ name?: string; players?: Array<string | { name?: string; role?: string }> }>>([]);
   const [playerDocs, setPlayerDocs] = useState<Array<{ name?: string; teamName?: string; role?: string }>>([]);
 
@@ -261,6 +277,11 @@ export default function MatchDetailPage() {
   const viewTeam = scoreInn === 2 ? inn2Team : inn1Team;
   const liveInn = inn2.hasData || curInn === 2 ? inn2 : inn1;
   const liveTeam = inn2.hasData || curInn === 2 ? inn2Team : inn1Team;
+  const countdownText = useMemo(
+    () => formatCountdown(match?.startDate || match?.matchDate, nowMs),
+    [match?.startDate, match?.matchDate, nowMs]
+  );
+  const isUpcoming = !inn1.hasData && !inn2.hasData && !match?.result && (match?.status || "upcoming").toLowerCase() !== "completed";
   const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
   const tabs: { key: TabKey; label: string }[] = [
@@ -289,7 +310,41 @@ export default function MatchDetailPage() {
         </nav>
       </header>
 
-      {tab === "live" && (
+      {tab === "live" && isUpcoming && (
+        <div className="w-full bg-white">
+          <section className="border-b border-gray-200 px-4 py-7 text-center">
+            <div className="text-2xl font-extrabold tracking-wide text-gray-900">
+              {countdownText || "UPCOMING"}
+            </div>
+            <p className="mt-3 text-sm font-medium text-[#c27803]">
+              Match starts at {scheduleLabel}
+            </p>
+          </section>
+
+          <section className="flex w-full gap-2.5 overflow-x-auto border-b-4 border-gray-100 bg-white px-4 py-3 text-xs font-semibold text-gray-700">
+            <Link href="/records" className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800 !no-underline">↗ Series Stats</Link>
+            <Link href="/points-table" className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800 !no-underline">⊞ Table</Link>
+            <Link href="/matches" className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800 !no-underline">▦ Schedule</Link>
+            <button type="button" onClick={() => setTab("scorecard")} className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800">▤ Scorecard</button>
+          </section>
+
+          <section className="w-full bg-white px-4 py-4">
+            <h2 className="border-b border-gray-100 pb-2 text-sm font-bold text-gray-900">Squads:</h2>
+            <div className="mt-3 space-y-4 text-[13px] leading-relaxed text-gray-700">
+              <p>
+                <strong className="text-gray-900">{teamA} Squad:</strong>{" "}
+                {resolvedSquadA.length ? resolvedSquadA.join(", ") : "Squad list will be updated before toss."}
+              </p>
+              <p>
+                <strong className="text-gray-900">{teamB} Squad:</strong>{" "}
+                {resolvedSquadB.length ? resolvedSquadB.join(", ") : "Squad list will be updated before toss."}
+              </p>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "live" && !isUpcoming && (
         <div className="w-full">
           <section className="w-full bg-white px-4 pb-3 pt-4">
             <p className="!m-0 text-[13px] font-medium text-[#b91c1c]">{statusLine}</p>
