@@ -362,6 +362,12 @@ export default function MatchDetailPage() {
           <div className="flex items-center justify-between bg-[#e6f4ee] px-4 py-2.5 font-bold text-gray-900">
             <span>Total</span><span>{viewInn.runs}-{viewInn.wickets} ({viewInn.overs} Overs, RR: {viewInn.crr})</span>
           </div>
+          <div className="border-b border-gray-200 bg-white px-4 py-3">
+            <div className="font-bold text-gray-900">Yet to Bat</div>
+            <p className="mt-1.5 leading-relaxed text-[#1d4ed8]">
+              {viewInn.yetToBat.length ? viewInn.yetToBat.join(", ") : "Squad list pending"}
+            </p>
+          </div>
           <div className="grid grid-cols-[1fr_32px_28px_32px_28px_46px] bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">
             <span>Bowler</span><span className="text-right">O</span><span className="text-right">M</span><span className="text-right">R</span><span className="text-right">W</span><span className="text-right">ECO</span>
           </div>
