@@ -315,13 +315,7 @@ export default function Home() {
                         {match.venue || "Bedauli"}
                       </span>
                       <Link
-                        href={
-                          live
-                            ? "/live-score"
-                            : completed
-                              ? "/scorecards"
-                              : "/matches"
-                        }
+                        href={`/matches/${match.id}`}
                         className="shrink-0 text-[10px] font-black text-[#007a5e]"
                       >
                         {live
