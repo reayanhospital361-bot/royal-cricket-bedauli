@@ -1,8 +1,8 @@
 "use client";
 
 import MatchFormatOversSection from "@/components/MatchFormatOversSection";
-import { useState } from "react";
-import { addDoc, collection } from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 const CATEGORIES = ["OPEN", "CORPORATE", "COMMUNITY", "SCHOOL", "OTHER", "SERIES", "COLLEGE", "UNIVERSITY"];
@@ -51,6 +51,54 @@ export default function AddTournamentForm({ onClose, onCreated }: { onClose: () 
   const [needMoreTeams, setNeedMoreTeams] = useState(false);
   const [needOfficials, setNeedOfficials] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [tournaments, setTournaments] = useState<Array<Record<string, any>>>([]);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, "tournaments"), (snap) => {
+      setTournaments(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, () => {});
+    return () => unsub();
+  }, []);
+
+  const startEdit = (t: Record<string, any>) => {
+    setEditingId(t.id);
+    setBanner(t.banner || "");
+    setLogo(t.logo || "");
+    setName(t.name || "");
+    setCity(t.city || "Kapilvastu");
+    setGround(t.ground || "");
+    setOrganiserName(t.organiserName || "");
+    setOrganiserNumber(t.organiserNumber || "");
+    setOrganiserEmail(t.organiserEmail || "");
+    setStartDate(t.startDate || "");
+    setEndDate(t.endDate || "");
+    setCategory(t.category || "OPEN");
+    setBallType(t.ballType || "Tennis");
+    setPitchType(t.pitchType || "TURF");
+    setMatchType(t.matchType || "Limited Overs");
+    setOvers(Number(t.overs || 20));
+    setNeedMoreTeams(Boolean(t.needMoreTeams));
+    setNeedOfficials(Boolean(t.needOfficials));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setBanner(""); setLogo(""); setName(""); setCity("Kapilvastu"); setGround("");
+    setOrganiserName(""); setOrganiserNumber(""); setOrganiserEmail("");
+    setStartDate(""); setEndDate("");
+  };
+
+  const handleDeleteTournament = async (id: string, tName: string) => {
+    if (!window.confirm(`Delete "${tName || "Tournament"}"?`)) return;
+    try {
+      await deleteDoc(doc(db, "tournaments", id));
+      if (editingId === id) cancelEdit();
+    } catch {
+      alert("Delete nahi ho saka. Dobara try karein.");
+    }
+  };
 
   const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) setBanner(await compressImage(e.target.files[0], 720, 320));
@@ -67,7 +115,16 @@ export default function AddTournamentForm({ onClose, onCreated }: { onClose: () 
     }
     setSaving(true);
     try {
-      const ref = await addDoc(collection(db, "tournaments"), {
+      const ref = await (async (payload: Record<string, any>) => {
+        if (editingId) {
+          await updateDoc(doc(db, "tournaments", editingId), { ...payload, updatedAt: new Date().toISOString() });
+          const updatedId = editingId;
+          cancelEdit();
+          alert("Tournament updated!");
+          return { id: updatedId };
+        }
+        return await addDoc(collection(db, "tournaments"), payload);
+      })( {
         name: name.trim(), banner, logo, city: city.trim(),
         venue: ground.trim(), ground: ground.trim(),
         organiserName: organiserName.trim(), organiserNumber: organiserNumber.trim(),
@@ -232,6 +289,54 @@ export default function AddTournamentForm({ onClose, onCreated }: { onClose: () 
           </button>
         </div>
       </form>
-    </div>
+    
+      {/* Saved Tournaments: Edit / Update / Delete */}
+      <div className="mx-auto mt-6 max-w-2xl px-4 pb-28">
+        {editingId && (
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 text-xs text-amber-200">
+            <span>Editing mode active — form update karke <strong>Next / Save</strong> dabayein.</span>
+            <button type="button" onClick={cancelEdit} className="ml-2 rounded-lg bg-amber-500 px-3 py-1 font-bold text-black">
+              Cancel
+            </button>
+          </div>
+        )}
+        <h3 className="mb-3 text-sm font-bold text-white">Saved Tournaments ({tournaments.length})</h3>
+        {tournaments.length === 0 ? (
+          <p className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 text-xs text-zinc-400">
+            Abhi koi tournament save nahi hai.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {tournaments.map((t) => (
+              <div key={t.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-3.5 text-xs text-white">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold">{t.name || "Untitled Tournament"}</div>
+                  <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                    {t.city || "Kapilvastu"}{t.ground ? ` · ${t.ground}` : ""}{t.overs ? ` · ${t.overs} Ov` : ""}
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(t)}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white
+"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTournament(t.id, t.name)}
+                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+</div>
   );
 }
