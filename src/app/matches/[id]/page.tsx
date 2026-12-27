@@ -55,14 +55,14 @@ type MatchDoc = {
 
 function parseMatchTimestamp(m: Record<string, any> | null): number | null {
   if (!m) return null;
-  const raw = m.scheduledAt || m.startDateTime || m.dateTime || m.startTime || m.startDate || m.matchDate || m.date;
+  const raw = m.scheduledAt || m.startDateTime || m.dateTime || m.startDate || m.matchDate || m.date;
   if (!raw) return null;
   if (typeof raw === "object" && typeof raw.toDate === "function") return raw.toDate().getTime();
   if (typeof raw === "object" && typeof raw.seconds === "number") return raw.seconds * 1000;
   const dateStr = String(raw).trim();
-  const timeStr = String(m.matchTime || m.time || "").trim();
+  const timeStr = String(m.startTime || m.matchTime || m.time || "").trim();
   if (timeStr && !dateStr.includes("T") && !dateStr.includes(":")) {
-    const combined = Date.parse(`${dateStr} ${timeStr}`) || Date.parse(`${dateStr}T${timeStr}`);
+    const combined = Date.parse(`${dateStr}T${timeStr}`) || Date.parse(`${dateStr} ${timeStr}`);
     if (!Number.isNaN(combined)) return combined;
   }
   const ts = Date.parse(dateStr);
