@@ -1,5 +1,6 @@
 "use client";
 
+import TournamentUpdateCard from "@/components/TournamentUpdateCard";
 import { useEffect, useMemo, useState } from "react";
 import {
   addDoc,
@@ -664,6 +665,7 @@ export default function TournamentManagementAdminPage() {
           </>
         )}
       </div>
+      <TournamentUpdateCard />
     </main>
   );
 }
