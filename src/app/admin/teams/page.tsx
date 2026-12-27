@@ -1,5 +1,6 @@
 "use client";
 
+import PlayerBulkScanner from "@/components/PlayerBulkScanner";
 const cleanDoc = (obj: Record<string, unknown>) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 import { useEffect, useMemo, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot } from "firebase/firestore";
@@ -288,6 +289,7 @@ export default function TeamsPlayersAdminPage() {
                 {saving ? "Saving..." : "Save Player"}
               </button>
             </form>
+          <PlayerBulkScanner defaultTeamName={typeof pTeam === "string" ? pTeam : "Royal cricket bedauli"} />
 
             {/* Search & Team Filter */}
             <div className="grid grid-cols-2 gap-2">
