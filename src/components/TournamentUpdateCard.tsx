@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { collection, deleteDoc, doc, getDocs, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -10,6 +11,7 @@ type TItem = {
 };
 
 export default function TournamentUpdateCard() {
+  const router = useRouter();
   const [list, setList] = useState<TItem[]>([]);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
@@ -71,7 +73,32 @@ export default function TournamentUpdateCard() {
   if (!list.length) return null;
 
   return (
-    <form onSubmit={onUpdate} className="my-3 space-y-3 rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-4 text-white">
+    <form onSubmit={async (e) => {
+      await onUpdate(e);
+      try {
+        const snap = await getDocs(collection(db, "matches"));
+        const sched = startDate && startTime ? `${startDate}T${startTime}` : startDate;
+        await Promise.all(
+          snap.docs.map((d) => {
+            const m = d.data() as Record<string, any>;
+            const st = String(m.status || "upcoming").toLowerCase();
+            if (m.tournamentId === id || st === "upcoming") {
+              return updateDoc(doc(db, "matches", d.id), {
+                startDate,
+                matchDate: startDate,
+                startTime,
+                matchTime: startTime,
+                scheduledAt: sched,
+                venue,
+                overs: Number(overs) || 10,
+              });
+            }
+            return Promise.resolve();
+          })
+        );
+      } catch {}
+      router.push("/matches");
+    }} className="my-3 space-y-3 rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-4 text-white">
       <div className="flex items-center justify-between"><h3 className="text-sm font-black text-emerald-300">Manage Tournament</h3><span className="text-[11px] text-slate-400">{list.length} Saved</span></div>
       <select value={id} onChange={(e) => { const f = list.find((x) => x.id === e.target.value); if (f) apply(f); }} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-white">
         {list.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.status} · {t.overs || 20} Ov)</option>)}
@@ -94,7 +121,7 @@ export default function TournamentUpdateCard() {
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-slate-700 bg-slate-950 px-2 py-2 text-xs font-bold text-white"><option value="Upcoming">Upcoming</option><option value="Live">Live</option><option value="Completed">Completed</option></select>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <button type="submit" disabled={busy} className="rounded-xl bg-amber-400 py-2.5 text-xs font-black text-slate-950">Update Tournament</button>
+        <button type="submit" disabled={busy} className="rounded-xl bg-amber-400 py-2.5 text-xs font-black text-slate-950">{busy ? "Saving..." : "Save"}</button>
         <button type="button" disabled={busy} onClick={onDelete} className="rounded-xl bg-rose-600 py-2.5 text-xs font-black text-white">Delete Tournament</button>
       </div>
     </form>
