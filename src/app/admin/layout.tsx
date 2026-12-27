@@ -11,6 +11,7 @@ const navigation = [
   { label: "Tournaments", href: "/admin/tournaments", icon: "🏆" },
   { label: "Teams & Players", href: "/admin/teams", icon: "👥" },
   { label: "Live Scoring", href: "/admin/live-scoring", icon: "🔴" },
+  { label: "Live Stream", href: "/admin/live-stream", icon: "📺" },
   { label: "Matches", href: "/admin/matches", icon: "🏏" },
   { label: "Player Profiles", href: "/admin/player-profiles", icon: "🧑" },
   { label: "Scorecards", href: "/admin/scorecards", icon: "📋" },
