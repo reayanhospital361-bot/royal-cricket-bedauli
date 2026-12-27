@@ -1,10 +1,12 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import { collection, deleteDoc, doc, getDocs, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
-type TItem = { id: string; name: string; matchType?: string; overs?: number; status?: string; venue?: string };
+type TItem = {
+  id: string; name: string; matchType?: string; overs?: number;
+  status?: string; venue?: string; startDate?: string; endDate?: string;
+};
 
 export default function TournamentUpdateCard() {
   const [list, setList] = useState<TItem[]>([]);
@@ -14,21 +16,27 @@ export default function TournamentUpdateCard() {
   const [overs, setOvers] = useState(10);
   const [status, setStatus] = useState("Upcoming");
   const [venue, setVenue] = useState("Bedauli");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [busy, setBusy] = useState(false);
-
   function apply(t: TItem) {
     setId(t.id); setName(t.name); setMatchType(t.matchType || "T20");
-    setOvers(Number(t.overs || 20)); setStatus(t.status || "Upcoming"); setVenue(t.venue || "");
+    setOvers(Number(t.overs || 20)); setStatus(t.status || "Upcoming");
+    setVenue(t.venue || ""); setStartDate(t.startDate || ""); setEndDate(t.endDate || "");
   }
 
   async function load() {
     const snap = await getDocs(collection(db, "tournaments"));
-    const items: TItem[] = snap.docs.map((d) => ({
-      id: d.id, name: String(d.data().name || "Tournament"), matchType: String(d.data().matchType || "T20"),
-      overs: Number(d.data().overs || 20), status: String(d.data().status || "Upcoming"), venue: String(d.data().venue || ""),
-    }));
+    const items: TItem[] = snap.docs.map((d) => {
+      const x = d.data();
+      return {
+        id: d.id, name: String(x.name || "Tournament"), matchType: String(x.matchType || "T20"),
+        overs: Number(x.overs || 20), status: String(x.status || "Upcoming"),
+        venue: String(x.venue || ""), startDate: String(x.startDate || ""), endDate: String(x.endDate || ""),
+      };
+    });
     setList(items);
-    if (!items.length) { setId(""); setName(""); setVenue(""); return; }
+    if (!items.length) { setId(""); setName(""); setVenue(""); setStartDate(""); setEndDate(""); return; }
     apply(items.find((x) => x.id === id) || items[0]);
   }
 
@@ -37,10 +45,14 @@ export default function TournamentUpdateCard() {
   async function onUpdate(e: React.FormEvent) {
     e.preventDefault(); if (!id || !name.trim()) return; setBusy(true);
     try {
-      await updateDoc(doc(db, "tournaments", id), { name: name.trim(), matchType, overs: Number(overs) || 20, status, venue: venue.trim(), updatedAt: Date.now() });
-      await load(); alert("Tournament update ho gaya!");
-    } catch (err: unknown) { alert("Update fail: " + ((err as { message?: string })?.message || String(err))); }
-    finally { setBusy(false); }
+      await updateDoc(doc(db, "tournaments", id), {
+        name: name.trim(), matchType, overs: Number(overs) || 20, status,
+        venue: venue.trim(), startDate, endDate, updatedAt: Date.now(),
+      });
+      await load(); alert("Tournament aur dates update ho gaye!");
+    } catch (err: unknown) {
+      alert("Update fail: " + ((err as { message?: string })?.message || String(err)));
+    } finally { setBusy(false); }
   }
 
   async function onDelete() {
@@ -49,18 +61,24 @@ export default function TournamentUpdateCard() {
     catch (err: unknown) { alert("Delete fail: " + ((err as { message?: string })?.message || String(err))); }
     finally { setBusy(false); }
   }
-
   if (!list.length) return null;
 
   return (
     <form onSubmit={onUpdate} className="my-3 space-y-3 rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-4 text-white">
-      <div className="flex items-center justify-between"><h3 className="text-sm font-black text-emerald-300">Manage Tournament</h3><span className="text-[11px] text-slate-400">{list.length} Saved</span></div>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-black text-emerald-300">Manage Tournament</h3>
+        <span className="text-[11px] text-slate-400">{list.length} Saved</span>
+      </div>
       <select value={id} onChange={(e) => { const f = list.find((x) => x.id === e.target.value); if (f) apply(f); }} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-white">
         {list.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.status} · {t.overs || 20} Ov)</option>)}
       </select>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tournament Name" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" />
         <input value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="Venue" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="space-y-1 text-[11px] text-slate-300"><span>Start Date</span><input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" /></label>
+        <label className="space-y-1 text-[11px] text-slate-300"><span>End Date</span><input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" /></label>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <select value={matchType} onChange={(e) => { const v = e.target.value; setMatchType(v); if (v === "T10") setOvers(10); if (v === "T12") setOvers(12); if (v === "T20") setOvers(20); }} className="rounded-xl border border-slate-700 bg-slate-950 px-2 py-2 text-xs font-bold text-white">
