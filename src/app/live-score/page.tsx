@@ -1,4 +1,6 @@
 "use client";
+import ScorecardExtras from "@/components/ScorecardExtras";
+
 
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
@@ -1046,7 +1048,8 @@ export default function PublicLiveScore() {
                   </table>
                 </div>
 
-                <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">
+                <ScorecardExtras />
+          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">
                   Bowling
                 </h3>
                 <div className="mb-5 overflow-x-auto rounded-lg border border-gray-200">
