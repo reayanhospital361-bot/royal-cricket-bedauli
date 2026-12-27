@@ -1,4 +1,5 @@
 "use client";
+import HomeLiveStream from "@/components/HomeLiveStream";
 import CricbuzzMatchStrip from "@/components/CricbuzzMatchStrip";
 
 import ClubInfoSection from "@/components/ClubInfoSection";
@@ -354,25 +355,7 @@ export default function Home() {
               ))}
             </section>
 
-            <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
-              <SectionTitle title="QUICK LINKS" href="/services" />
-              <div className="grid grid-cols-2 gap-2 p-3">
-                {[
-                  ["🏏", "Live Score", "/live-score"],
-                  ["📅", "Fixtures", "/matches"],
-                  ["📊", "Points Table", "/points-table"],
-                  ["👥", "Teams", "/teams"],
-                  ["🏆", "Tournaments", "/tournaments"],
-                  ["🎬", "Videos", "/videos"],
-                  ["📈", "Records", "/records"],
-                  ["📰", "News", "/news"],
-                ].map(([icon, label, href]) => (
-                  <Link key={href} href={href} className="rounded border border-gray-100 bg-[#f7faf8] px-2 py-3 text-center text-[10px] font-bold text-[#245344] hover:bg-green-50">
-                    <span className="mb-1 block text-xl">{icon}</span>{label}
-                  </Link>
-                ))}
-              </div>
-            </section>
+            <HomeLiveStream />
 
             <section className="rounded-lg border bg-white p-4 shadow-sm">
               <h3 className="border-b-2 border-[#009270] pb-2 text-xs font-black text-[#183b30]">ABOUT OUR CLUB</h3>
