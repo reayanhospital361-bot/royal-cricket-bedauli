@@ -97,16 +97,7 @@ export default function TournamentUpdateCard() {
           })
         );
       } catch {}
-      const snap2 = await getDocs(collection(db, "matches"));
-      const target =
-        snap2.docs.find((d) => {
-          const m = d.data() as Record<string, any>;
-          const txt = `${m.teamA || ""} ${m.teamB || ""} ${m.title || ""}`.toLowerCase();
-          return txt.includes("bhaskunda") || txt.includes("bedauli");
-        }) ||
-        snap2.docs.find((d) => (d.data() as Record<string, any>).tournamentId === id) ||
-        snap2.docs.find((d) => String((d.data() as Record<string, any>).status || "upcoming").toLowerCase() === "upcoming");
-      router.push(target ? `/matches/${target.id}` : "/matches");
+      router.push("/matches/upcoming");
     }} className="my-3 space-y-3 rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-4 text-white">
       <div className="flex items-center justify-between"><h3 className="text-sm font-black text-emerald-300">Manage Tournament</h3><span className="text-[11px] text-slate-400">{list.length} Saved</span></div>
       <select value={id} onChange={(e) => { const f = list.find((x) => x.id === e.target.value); if (f) apply(f); }} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-white">
