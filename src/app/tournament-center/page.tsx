@@ -1,7 +1,7 @@
 "use client";
 
-import MatchScheduleCard from "@/components/MatchScheduleCard";
 import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
+import MatchScheduleCard from "@/components/MatchScheduleCard";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";

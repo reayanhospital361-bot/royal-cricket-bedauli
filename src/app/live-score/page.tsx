@@ -1,4 +1,5 @@
 "use client";
+import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import CricbuzzScorecardBar from "@/components/CricbuzzScorecardBar";
 
 import ScorecardExtras from "@/components/ScorecardExtras";
@@ -471,7 +472,7 @@ export default function PublicLiveScore() {
         statusLine = `Innings ${innings}: ${batting} opted to bat`;
       }
     } else if (m.status === "Upcoming") {
-      statusLine = `Upcoming · ${m.matchDate || "Date TBA"}`;
+      statusLine = `Upcoming · ${m.matchDate || "Schedule TBA"}`;
     }
 
 
@@ -1133,7 +1134,7 @@ export default function PublicLiveScore() {
                 <div className="flex justify-between py-3">
                   <span className="text-gray-500">Date</span>
                   <span className="font-semibold text-right">
-                    {matchData.m.matchDate || "Not set"}
+                    {matchData.m.matchDate || "Schedule TBA"}
                   </span>
                 </div>
                 <div className="flex justify-between py-3">

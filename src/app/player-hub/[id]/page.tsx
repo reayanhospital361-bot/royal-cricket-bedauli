@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import { useEffect, useMemo, useState, Suspense } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
