@@ -230,7 +230,7 @@ export default function AdminDashboard() {
             ★ Official Club Administration
           </div>
           <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-4xl" style={{ color: "#ffffff" }}>
-            ROYAL CRICKET BEDAULI
+            <span data-rcb-hero-title="1" style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff", textShadow: "0 2px 10px rgba(0,0,0,0.45)" }}>ROYAL CRICKET BEDAULI</span>
           </h2>
           <p className="mt-2 text-sm font-semibold text-blue-100 sm:text-base">
             Welcome to Your Admin Control Center
