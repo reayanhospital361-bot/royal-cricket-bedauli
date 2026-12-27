@@ -12,21 +12,15 @@ type TabKey = "info" | "live" | "scorecard" | "squads" | "overs" | "graphs";
 type BallRecord = {
   innings?: number;
   striker?: string;
+  nonStriker?: string;
   bowler?: string;
   runs?: number;
   extraRuns?: number;
   extraType?: string;
   isWicket?: boolean;
   bowlerWicket?: boolean;
+  wicketType?: string;
   isLegal?: boolean;
-  commentary?: string;
-};
-
-type InningsSummary = {
-  team?: string;
-  runs?: number;
-  wickets?: number;
-  balls?: number;
 };
 
 type MatchDoc = {
@@ -48,9 +42,8 @@ type MatchDoc = {
   wickets?: number;
   balls?: number;
   overs?: number;
-  firstInnings?: InningsSummary;
+  firstInnings?: { team?: string; runs?: number; wickets?: number; balls?: number };
   striker?: string;
-  nonStriker?: string;
   bowler?: string;
   scoreHistory?: BallRecord[];
   result?: string;
@@ -61,358 +54,268 @@ function ballsToOvers(balls = 0): string {
   return `${Math.floor(b / 6)}.${b % 6}`;
 }
 
-function calcRunRate(runs = 0, balls = 0): string {
-  if (!balls) return "0.00";
-  return ((runs * 6) / balls).toFixed(2);
+function calcRR(runs = 0, balls = 0): string {
+  return balls ? ((runs * 6) / balls).toFixed(2) : "0.00";
 }
 
-function summarizeInnings(
-  allBalls: BallRecord[],
-  innNo: number,
-  fallback?: { runs?: number; wickets?: number; balls?: number }
-) {
-  const ballsArr = allBalls.filter((b) => (b.innings || 1) === innNo);
-  const histRuns = ballsArr.reduce(
-    (sum, b) => sum + Number(b.runs || 0) + Number(b.extraRuns || 0),
-    0
-  );
-  const histWkts = ballsArr.filter((b) => b.isWicket || b.bowlerWicket).length;
-  const histLegalBalls = ballsArr.filter(
-    (b) => b.isLegal !== false && b.extraType !== "WD" && b.extraType !== "NB"
-  ).length;
+function buildInningsData(allBalls: BallRecord[], innNo: number, squad: string[], fallback?: { runs?: number; wickets?: number; balls?: number }) {
+  const arr = allBalls.filter((b) => (b.innings || 1) === innNo);
+  const batMap: Record<string, { name: string; runs: number; balls: number; fours: number; sixes: number; outText: string }> = {};
+  const bowlMap: Record<string, { name: string; balls: number; maidens: number; runs: number; wickets: number }> = {};
+  const fow: { batter: string; score: string; over: string }[] = [];
+  const extras = { total: 0, b: 0, lb: 0, w: 0, nb: 0 };
 
-  const runs = histRuns || Number(fallback?.runs || 0);
-  const wickets = histWkts || Number(fallback?.wickets || 0);
-  const balls = histLegalBalls || Number(fallback?.balls || 0);
+  let totalRuns = 0;
+  let totalWkts = 0;
+  let legalBalls = 0;
+  let overRuns = 0;
+  let overBalls = 0;
+
+  const partnerships: { p1: string; p1R: number; p1B: number; p2: string; p2R: number; p2B: number; runs: number; balls: number }[] = [];
+  let curP = { p1: "", p1R: 0, p1B: 0, p2: "", p2R: 0, p2B: 0, runs: 0, balls: 0 };
+
+  for (const ball of arr) {
+    const bName = ball.striker || "Batter";
+    const nsName = ball.nonStriker || "";
+    const bwName = ball.bowler || "Bowler";
+    const r = Number(ball.runs || 0);
+    const ex = Number(ball.extraRuns || 0);
+    const exType = (ball.extraType || "").toUpperCase();
+    const legal = ball.isLegal !== false && exType !== "WD" && exType !== "NB";
+
+    totalRuns += r + ex;
+    if (legal) { legalBalls += 1; overBalls += 1; }
+    overRuns += r + ex;
+
+    if (ex > 0 || exType) {
+      extras.total += ex;
+      if (exType === "WD") extras.w += ex || 1;
+      else if (exType === "NB") extras.nb += ex || 1;
+      else if (exType === "B") extras.b += ex;
+      else if (exType === "LB") extras.lb += ex;
+    }
+
+    if (!batMap[bName]) batMap[bName] = { name: bName, runs: 0, balls: 0, fours: 0, sixes: 0, outText: "batting" };
+    if (exType !== "WD") {
+      batMap[bName].runs += r;
+      if (legal || exType === "NB") batMap[bName].balls += 1;
+      if (r === 4) batMap[bName].fours += 1;
+      if (r === 6) batMap[bName].sixes += 1;
+    }
+
+    if (!bowlMap[bwName]) bowlMap[bwName] = { name: bwName, balls: 0, maidens: 0, runs: 0, wickets: 0 };
+    if (legal) bowlMap[bwName].balls += 1;
+    bowlMap[bwName].runs += r + ex;
+    if (overBalls === 6) {
+      if (overRuns === 0) bowlMap[bwName].maidens += 1;
+      overBalls = 0; overRuns = 0;
+    }
+
+    if (!curP.p1) curP.p1 = bName;
+    else if (!curP.p2 && nsName && nsName !== curP.p1) curP.p2 = nsName;
+    else if (!curP.p2 && bName !== curP.p1) curP.p2 = bName;
+    curP.runs += r + ex;
+    if (legal) curP.balls += 1;
+    if (bName === curP.p1) { curP.p1R += r; if (legal) curP.p1B += 1; }
+    else if (bName === curP.p2) { curP.p2R += r; if (legal) curP.p2B += 1; }
+
+    if (ball.isWicket || ball.bowlerWicket) {
+      totalWkts += 1;
+      batMap[bName].outText = ball.wicketType ? `${ball.wicketType} b ${bwName}` : `b ${bwName}`;
+      bowlMap[bwName].wickets += 1;
+      fow.push({ batter: bName, score: `${totalRuns}-${totalWkts}`, over: ballsToOvers(legalBalls) });
+      partnerships.push({ ...curP });
+      curP = { p1: nsName || "", p1R: 0, p1B: 0, p2: "", p2R: 0, p2B: 0, runs: 0, balls: 0 };
+    }
+  }
+  if (curP.runs > 0 || curP.balls > 0) partnerships.push(curP);
+
+  const runs = totalRuns || Number(fallback?.runs || 0);
+  const wickets = totalWkts || Number(fallback?.wickets || 0);
+  const balls = legalBalls || Number(fallback?.balls || 0);
+  const battedNames = new Set(Object.keys(batMap));
+  const yetToBat = squad.filter((p) => !battedNames.has(p));
 
   return {
-    runs,
-    wickets,
-    balls,
-    overs: ballsToOvers(balls),
-    crr: calcRunRate(runs, balls),
-    hasData: ballsArr.length > 0 || runs > 0 || balls > 0,
+    runs, wickets, balls, overs: ballsToOvers(balls), crr: calcRR(runs, balls),
+    hasData: arr.length > 0 || runs > 0 || balls > 0,
+    extras, fow, partnerships, yetToBat,
+    batters: Object.values(batMap).map((b) => ({ ...b, sr: b.balls ? ((b.runs * 100) / b.balls).toFixed(2) : "0.00" })),
+    bowlers: Object.values(bowlMap).map((bw) => ({ ...bw, overs: ballsToOvers(bw.balls), eco: calcRR(bw.runs, bw.balls) })),
   };
 }
 
 export default function MatchDetailPage() {
   const params = useParams<{ id: string }>();
   const matchId = params?.id ?? "";
-  const [tab, setTab] = useState<TabKey>("live");
-  const [scorecardInn, setScorecardInn] = useState<number>(1);
+  const [tab, setTab] = useState<TabKey>("scorecard");
+  const [scoreInn, setScoreInn] = useState<number>(1);
   const [match, setMatch] = useState<MatchDoc | null>(null);
 
   useEffect(() => {
     if (!matchId) return;
-    const unsub = onSnapshot(
-      doc(db, "matches", matchId),
-      (snap) => {
-        if (snap.exists()) {
-          setMatch({ id: snap.id, ...(snap.data() as MatchDoc) });
-        }
-      },
-      () => {}
-    );
-    return () => unsub();
+    return onSnapshot(doc(db, "matches", matchId), (snap) => {
+      if (snap.exists()) setMatch({ id: snap.id, ...(snap.data() as MatchDoc) });
+    }, () => {});
   }, [matchId]);
 
   const teamA = match?.teamA || "Royal Cricket Bedauli";
   const teamB = match?.teamB || "Bhaskunda";
-  const shortA = teamA.slice(0, 3).toUpperCase();
-  const shortB = teamB.slice(0, 3).toUpperCase();
   const tournament = match?.tournamentName || "Royal Cricket Bedauli";
   const scheduleLabel = formatTournamentSchedule(match ?? {});
-
-  const currentInnings = Number(match?.innings || 1);
+  const curInn = Number(match?.innings || 1);
   const allHistory = useMemo(() => match?.scoreHistory || [], [match?.scoreHistory]);
 
-  const inn1Team =
-    match?.firstInnings?.team ||
-    (currentInnings === 2
-      ? match?.currentBattingTeam === "B"
-        ? teamA
-        : teamB
-      : match?.currentBattingTeam === "B"
-      ? teamB
-      : teamA);
+  const inn1Team = match?.firstInnings?.team || (curInn === 2 ? (match?.currentBattingTeam === "B" ? teamA : teamB) : (match?.currentBattingTeam === "B" ? teamB : teamA));
   const inn2Team = inn1Team === teamA ? teamB : teamA;
+  const inn1Squad = inn1Team === teamA ? (match?.teamASquad || []) : (match?.teamBSquad || []);
+  const inn2Squad = inn2Team === teamA ? (match?.teamASquad || []) : (match?.teamBSquad || []);
 
-  const inn1 = useMemo(
-    () =>
-      summarizeInnings(
-        allHistory,
-        1,
-        match?.firstInnings || (currentInnings === 1 ? match ?? undefined : undefined)
-      ),
-    [allHistory, match, currentInnings]
-  );
+  const inn1 = useMemo(() => buildInningsData(allHistory, 1, inn1Squad, match?.firstInnings || (curInn === 1 ? match ?? undefined : undefined)), [allHistory, inn1Squad, match, curInn]);
+  const inn2 = useMemo(() => buildInningsData(allHistory, 2, inn2Squad, curInn === 2 ? match ?? undefined : undefined), [allHistory, inn2Squad, match, curInn]);
 
-  const inn2 = useMemo(
-    () =>
-      summarizeInnings(
-        allHistory,
-        2,
-        currentInnings === 2 ? match ?? undefined : undefined
-      ),
-    [allHistory, match, currentInnings]
-  );
-
-  const activeInnNo = inn2.hasData || currentInnings === 2 ? 2 : 1;
-  const activeHistory = useMemo(
-    () => allHistory.filter((b) => (b.innings || 1) === (tab === "scorecard" ? scorecardInn : activeInnNo)),
-    [allHistory, tab, scorecardInn, activeInnNo]
-  );
-
-  const { batters, bowlers } = useMemo(() => {
-    const batMap: Record<string, { name: string; runs: number; balls: number; fours: number; sixes: number }> = {};
-    const bowlMap: Record<string, { name: string; balls: number; runs: number; wickets: number }> = {};
-
-    for (const ball of activeHistory) {
-      const bName = ball.striker || "Batter";
-      const bwName = ball.bowler || "Bowler";
-      const r = Number(ball.runs || 0);
-      const ex = Number(ball.extraRuns || 0);
-      const legal = ball.isLegal !== false && ball.extraType !== "WD" && ball.extraType !== "NB";
-
-      if (!batMap[bName]) batMap[bName] = { name: bName, runs: 0, balls: 0, fours: 0, sixes: 0 };
-      if (ball.extraType !== "WD") {
-        batMap[bName].runs += r;
-        if (legal || ball.extraType === "NB") batMap[bName].balls += 1;
-        if (r === 4) batMap[bName].fours += 1;
-        if (r === 6) batMap[bName].sixes += 1;
-      }
-
-      if (!bowlMap[bwName]) bowlMap[bwName] = { name: bwName, balls: 0, runs: 0, wickets: 0 };
-      if (legal) bowlMap[bwName].balls += 1;
-      bowlMap[bwName].runs += r + ex;
-      if (ball.bowlerWicket || ball.isWicket) bowlMap[bwName].wickets += 1;
-    }
-
-    const batList = Object.values(batMap).map((b) => ({
-      ...b,
-      sr: b.balls ? ((b.runs * 100) / b.balls).toFixed(2) : "0.00",
-      onStrike: match?.striker ? b.name === match.striker : false,
-    }));
-
-    const bowlList = Object.values(bowlMap).map((bw) => ({
-      ...bw,
-      overs: ballsToOvers(bw.balls),
-      eco: calcRunRate(bw.runs, bw.balls),
-      active: match?.bowler ? bw.name === match.bowler : false,
-    }));
-
-    return { batters: batList, bowlers: bowlList };
-  }, [activeHistory, match?.striker, match?.bowler]);
-
-  const statusLine =
-    match?.result ||
-    match?.statusText ||
-    `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
+  const viewInn = scoreInn === 2 ? inn2 : inn1;
+  const viewTeam = scoreInn === 2 ? inn2Team : inn1Team;
+  const liveInn = inn2.hasData || curInn === 2 ? inn2 : inn1;
+  const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
   const tabs: { key: TabKey; label: string }[] = [
-    { key: "info", label: "Info" },
-    { key: "live", label: "Live" },
-    { key: "scorecard", label: "Scorecard" },
-    { key: "squads", label: "Squads" },
-    { key: "overs", label: "Overs" },
-    { key: "graphs", label: "Graphs" },
+    { key: "info", label: "Info" }, { key: "live", label: "Live" }, { key: "scorecard", label: "Scorecard" },
+    { key: "squads", label: "Squads" }, { key: "overs", label: "Overs" }, { key: "graphs", label: "Graphs" },
   ];
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        width: "100vw",
-        maxWidth: "100vw",
-        margin: 0,
-        padding: "0 0 84px 0",
-        zIndex: 9999,
-      }}
-      className="overflow-y-auto overflow-x-hidden bg-[#f3f4f6] text-[#111827]"
-    >
+    <div style={{ position: "fixed", inset: 0, width: "100vw", maxWidth: "100vw", margin: 0, padding: "0 0 84px 0", zIndex: 9999 }} className="overflow-y-auto overflow-x-hidden bg-[#f3f4f6] text-[#111827]">
       <header className="sticky top-0 z-20 w-full bg-[#009270] !text-white shadow-sm">
         <div className="flex w-full items-center justify-between px-4 py-3">
-          <Link href="/" className="text-lg font-bold leading-none !text-white !no
--underline">←</Link>
+          <Link href="/" className="text-lg font-bold leading-none !text-white !no-underline">←</Link>
           <Link href="/" className="text-base font-extrabold tracking-tight !text-white !no-underline">Royal Cricket</Link>
           <Link href="/live-score" className="rounded-full bg-white px-3 py-1 text-[11px] font-extrabold !text-[#009270] !no-underline">LIVE CONSOLE</Link>
         </div>
         <div className="flex w-full items-start justify-between gap-2 px-4 pb-2">
           <h1 className="!m-0 text-[13px] font-medium leading-snug !text-white">
-            {teamA} vs {teamB}, {match?.title || "Match"}, {tournament} - Commentary
+            {teamA} vs {teamB}, {match?.title || "Match"}, {tournament} - {tab === "scorecard" ? "Scorecard" : "Commentary"}
           </h1>
           <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold !text-white">● Live</span>
         </div>
         <nav className="flex w-full gap-5 overflow-x-auto px-4 text-sm font-semibold">
           {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={`shrink-0 !bg-transparent border-b-[3px] px-0 pb-2.5 pt-1 ${
-                tab === t.key ? "border-white !text-white" : "border-transparent !text-white/80"
-              }`}
-            >
-              {t.label}
-            </button>
+            <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`shrink-0 !bg-transparent border-b-[3px] px-0 pb-2.5 pt-1 ${tab === t.key ? "border-white !text-white" : "border-transparent !text-white/80"}`}>{t.label}</button>
           ))}
         </nav>
       </header>
 
-      {tab === "live" && (
-        <div className="w-full">
-          <section className="w-full bg-white px-4 pb-4 pt-4">
+      {tab === "scorecard" && (
+        <div className="w-full bg-white text-xs">
+          <div className="px-4 pb-3 pt-3">
             <p className="!m-0 text-[13px] font-medium text-[#b91c1c]">{statusLine}</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={() => setScoreInn(1)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${scoreInn === 1 ? "bg-[#009270] !text-white" : "bg-[#e5ece9] !text-[#1f2937]"}`}>{inn1Team} (1st Inn)</button>
+              <button type="button" onClick={() => setScoreInn(2)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${scoreInn === 2 ? "bg-[#009270] !text-white" : "bg-[#e5ece9] !text-[#1f2937]"}`}>{inn2Team} (2nd Inn)</button>
+            </div>
+          </div>
 
-            {/* 1st Innings Full Score + CRR */}
-            <div className="mt-3 flex items-baseline justify-between gap-2 border-b border-gray-100 pb-2.5">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
-                  1st Innings · {inn1Team}
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-2">
-                  <span className="text-2xl font-extrabold text-gray-900">
-                    {inn1.runs}-{inn1.wickets}
-                  </span>
-                  <span className="text-sm font-medium text-gray-500">({inn1.overs} ov)</span>
-                </div>
+          <div className="flex items-center justify-between bg-[#007a5e] px-4 py-2.5 text-sm font-bold text-white">
+            <span>{viewTeam} {scoreInn === 1 ? "1st" : "2nd"} Innings</span>
+            <span>{viewInn.runs}-{viewInn.wickets} ({viewInn.overs} Ov)</span>
+          </div>
+
+          <div className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">
+            <span>Batter</span><span className="text-right">R</span><span className="text-right">B</span><span className="text-right">4s</span><span className="text-right">6s</span><span className="text-right">SR</span>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {viewInn.batters.length ? viewInn.batters.map((b, i) => (
+              <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] items-center px-4 py-2.5">
+                <div className="pr-2"><div className="font-semibold text-[#1d4ed8]">{b.name}</div><div className="text-[11px] text-gray-500">{b.outText}</div></div>
+                <span className="text-right font-bold text-gray-900">{b.runs}</span>
+                <span className="text-right text-gray-700">{b.balls}</span>
+                <span className="text-right text-gray-700">{b.fours}</span>
+                <span className="text-right text-gray-700">{b.sixes}</span>
+                <span className="text-right text-gray-700">{b.sr}</span>
               </div>
-              <div className="text-right text-xs text-gray-600">
-                CRR <span className="font-bold text-gray-900">{inn1.crr}</span>
+            )) : <p className="px-4 py-3 text-gray-500">Yet to bat</p>}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-gray-200 px-4 py-2.5">
+            <span className="font-bold text-gray-900">Extras</span>
+            <span><strong>{viewInn.extras.total}</strong> (b {viewInn.extras.b}, lb {viewInn.extras.lb}, w {viewInn.extras.w}, nb {viewInn.extras.nb}, p 0)</span>
+          </div>
+          <div className="flex items-center justify-between bg-[#e6f4ee] px-4 py-2.5 font-bold text-gray-900">
+            <span>Total</span>
+            <span>{viewInn.runs}-{viewInn.wickets} ({viewInn.overs} Overs, RR: {viewInn.crr})</span>
+          </div>
+
+          {viewInn.yetToBat.length > 0 && (
+            <div className="border-b border-gray-200 px-4 py-3">
+              <div className="font-bold text-gray-900">Yet to Bat</div>
+              <p className="mt-1 leading-relaxed text-[#1d4ed8]">{viewInn.yetToBat.join(", ")}</p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-[1fr_32px_28px_32px_28px_46px] bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">
+            <span>Bowler</span><span className="text-right">O</span><span className="text-right">M</span><span className="text-right">R</span><span className="text-right">W</span><span className="text-right">ECO</span>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {viewInn.bowlers.map((bw, i) => (
+              <div key={i} className="grid grid-cols-[1fr_32px_28px_32px_28px_46px] items-center px-4 py-2.5">
+                <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{bw.name}</span>
+                <span className="text-right">{bw.overs}</span>
+                <span className="text-right">{bw.maidens}</span>
+                <span className="text-right">{bw.runs}</span>
+                <span className="text-right font-bold text-gray-900">{bw.wickets}</span>
+                <span className="text-right">{bw.eco}</span>
               </div>
-            </div>
+            ))}
+          </div>
 
-            {/* 2nd Innings Full Score + CRR */}
-            <div className="mt-2.5 flex items-baseline justify-between gap-2">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
-                  2nd Innings · {inn2Team}
-                </div>
-                {inn2.hasData ? (
-                  <div className="mt-0.5 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-gray-900">
-                      {inn2.runs}-{inn2.wickets}
-                    </span>
-                    <span className="text-sm font-medium text-gray-500">({inn2.overs} ov)</span>
-                  </div>
-                ) : (
-                  <div className="mt-0.5 text-sm font-semibold text-gray-400">Yet to bat</div>
-                )}
+          <div className="grid grid-cols-[1fr_70px_60px] bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">
+            <span>Fall of Wickets</span><span className="text-right">Score</span><span className="text-right">Over</span>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {viewInn.fow.length ? viewInn.fow.map((f, i) => (
+              <div key={i} className="grid grid-cols-[1fr_70px_60px] px-4 py-2.5">
+                <span className="font-semibold text-[#1d4ed8]">{f.batter}</span>
+                <span className="text-right">{f.score}</span>
+                <span className="text-right">{f.over}</span>
               </div>
-              <div className="text-right text-xs text-gray-600">
-                CRR <span className="font-bold text-gray-900">{inn2.crr}</span>
-                {match?.overs ? (
-                  <div className="text-[11px] text-gray-400">Max {match.overs} Ov</div>
-                ) : null}
+            )) : <p className="px-4 py-2.5 text-gray-500">No wickets yet</p>}
+          </div>
+
+          <div className="bg-[#eceff1] px-4 py-2 font-semibold text-gray-700">Partnerships</div>
+          <div className="divide-y divide-gray-100">
+            {viewInn.partnerships.length ? viewInn.partnerships.map((p, i) => (
+              <div key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-2.5">
+                <span className="truncate"><span className="font-semibold text-[#1d4ed8]">{p.p1 || "-"}</span> {p.p1R}({p.p1B})</span>
+                <span className="font-bold text-gray-900">{p.runs}({p.balls})</span>
+                <span className="truncate text-right">{p.p2R}({p.p2B}) <span className="font-semibold text-[#1d4ed8]">{p.p2 || "-"}</span></span>
               </div>
-            </div>
-          </section>
+            )) : <p className="px-4 py-2.5 text-gray-500">No partnership data yet</p>}
+          </div>
 
-          <section className="flex w-full items-center justify-between gap-2 border-y border-gray-200 bg-white px-4 py-2.5 text-[11px]">
-            <span className="shrink-0 text-gray-600">
-              INNINGS <strong className="text-gray-900">{activeInnNo}</strong>
-            </span>
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
-              <span className="shrink-0 font-bold text-gray-700">{shortA}</span>
-              <div className="flex h-1.5 w-20 overflow-hidden rounded-full bg-gray-200">
-                <div className="w-1/2 bg-[#eab308]" />
-                <div className="w-1/2 bg-[#111827]" />
-              </div>
-              <span className="shrink-0 font-bold text-gray-700">{shortB}</span>
-            </div>
-            <button type="button" onClick={() => setTab("scorecard")} className="shrink-0 !bg-transparent p-0 font-bold !text-[#1d4ed8]">
-              More
-            </button>
-          </section>
-
-          <section className="w-full bg-white px-4 py-3 text-xs">
-            <div className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] items-center border-b border-gray-100 pb-2 text-gray-500">
-              <span className="font-medium">Batter</span>
-              <span className="text-right font-medium">R</span>
-              <span className="text-right font-medium">B</span>
-              <span className="text-right font-medium">4s</span>
-              <span className="text-right font-medium">6s</span>
-              <span className="text-right font-medium">SR</span>
-            </div>
-            <div className="divide-y divide-gray-100">
-              {batters.length ? batters.slice(-2).map((b, i) => (
-                <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] items-center py-2.5">
-                  <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{b.name}{b.onStrike ? " *" : ""}</span>
-                  <span className="text-right font-bold text-gray-900">{b.runs}</span>
-                  <span className="text-right text-gray-700">{b.balls}</span>
-                  <span className="text-right text-gray-700">{b.fours}</span>
-                  <span className="text-right text-gray-700">{b.sixes}</span>
-                  <span className="text-right text-gray-700">{b.sr}</span>
-                </div>
-              )) : (
-                <p className="py-2.5 text-gray-500">Live batting stats match shuru hone par yahan aayenge.</p>
-              )}
-            </div>
-
-            <div className="mt-4 grid grid-cols-[1fr_36px_32px_28px_46px] items-center border-b border-gray-100 pb-2 text-gray-500">
-              <span className="font-medium">Bowler</span>
-              <span className="text-right font-medium">O</span>
-              <span className="text-right font-medium">R</span>
-              <span className="text-right font-medium">W</span>
-              <span className="text-right font-medium">ECO</span>
-            </div>
-            <div className="divide-y divide-gray-100">
-              {bowlers.length ? bowlers.slice(-2).map((bw, i) => (
-                <div key={i} className="grid grid-cols-[1fr_36px_32px_28px_46px] items-center py-2.5">
-                  <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{bw.name}{bw.active ? " *" : ""}</span>
-                  <span className="text-right text-gray-700">{bw.overs}</span>
-                  <span className="text-right text-gray-700">{bw.runs}</span>
-                  <span className="text-right font-bold text-gray-900">{bw.wickets}</span>
-                  <span className="text-right text-gray-700">{bw.eco}</span>
-                </div>
-              )) : (
-                <p className="py-2.5 text-gray-500">Live bowling stats match shuru hone par yahan aayenge.</p>
-              )}
-            </div>
-          </section>
-
-          <section className="mt-1.5 flex w-full gap-2.5 overflow-x-auto bg-white px-4 py-3 text-xs font-semibold text-gray-700">
-            <button type="button" onClick={() => setTab("graphs")} className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800">◔ Graphs</button>
-            <Link href="/records" className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800 !no-underline">↗ Series Stats</Link>
-            <Link href="/matches" className="shrink-0 rounded-md border border-gray-300 bg-gray-50 px-3 py-2 !text-gray-800 !no-underline">▦ Schedule</Link>
-          </section>
+          <div className="bg-[#e8f5e9] px-4 py-2 text-xs font-bold uppercase text-[#1b5e20]">INFO</div>
+          <div className="divide-y divide-gray-100 px-4">
+            <div className="flex justify-between py-2.5"><span className="font-bold">Match</span><span>{teamA} vs {teamB}</span></div>
+            <div className="flex justify-between py-2.5"><span className="font-bold">Series</span><span>{tournament}</span></div>
+            <div className="flex justify-between py-2.5"><span className="font-bold">Venue</span><span>{match?.venue || "Bedauli"}</span></div>
+          </div>
         </div>
       )}
 
-      {tab === "scorecard" && (
-        <section className="w-full bg-white px-4 py-3 text-xs">
-          <div className="mb-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setScorecardInn(1)}
-              className={`rounded-md px-3 py-1.5 font-bold ${
-                scorecardInn === 1 ? "bg-[#009270] !text-white" : "bg-gray-100 !text-gray-700"
-              }`}
-            >
-              1st Inn: {inn1.runs}-{inn1.wickets} ({inn1.overs})
-            </button>
-            <button
-              type="button"
-              onClick={() => setScorecardInn(2)}
-              className={`rounded-md px-3 py-1.5 font-bold ${
-                scorecardInn === 2 ? "bg-[#009270] !text-white" : "bg-gray-100 !text-gray-700"
-              }`}
-            >
-              2nd Inn: {inn2.hasData ? `${inn2.runs}-${inn2.wickets} (${inn2.overs})` : "Yet to bat"}
-            </button>
+      {tab === "live" && (
+        <section className="w-full bg-white px-4 py-4 text-xs">
+          <p className="!m-0 text-[13px] font-medium text-[#b91c1c]">{statusLine}</p>
+          <div className="mt-3 flex justify-between border-b border-gray-100 pb-2">
+            <div><div className="text-gray-500">1st Inn · {inn1Team}</div><div className="text-xl font-extrabold">{inn1.runs}-{inn1.wickets} <span className="text-sm font-normal text-gray-500">({inn1.overs})</span></div></div>
+            <div className="text-right">CRR <strong>{inn1.crr}</strong></div>
           </div>
-          <div className="mb-2 text-[11px] text-gray-600">
-            CRR: <strong className="text-gray-900">{scorecardInn === 1 ? inn1.crr : inn2.crr}</strong>
+          <div className="mt-2 flex justify-between">
+            <div><div className="text-gray-500">2nd Inn · {inn2Team}</div><div className="text-xl font-extrabold">{inn2.hasData ? `${inn2.runs}-${inn2.wickets}` : "Yet to bat"} {inn2.hasData && <span className="text-sm font-normal text-gray-500">({inn2.overs})</span>}</div></div>
+            <div className="text-right">CRR <strong>{inn2.crr}</strong></div>
           </div>
-          {batters.map((b, i) => (
+          <div className="mt-4 font-bold text-gray-700">Current Batters ({liveInn.batters.length})</div>
+          {liveInn.batters.slice(-2).map((b, i) => (
             <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] border-b border-gray-100 py-2">
-              <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{b.name}</span>
-              <span className="text-right font-bold">{b.runs}</span>
-              <span className="text-right">{b.balls}</span>
-              <span className="text-right">{b.fours}</span>
-              <span className="text-right">{b.sixes}</span>
-              <span className="text-right">{b.sr}</span>
+              <span className="font-semibold text-[#1d4ed8]">{b.name}</span><span className="text-right font-bold">{b.runs}</span><span className="text-right">{b.balls}</span><span className="text-right">{b.fours}</span><span className="text-right">{b.sixes}</span><span className="text-right">{b.sr}</span>
             </div>
           ))}
         </section>
@@ -436,9 +339,7 @@ export default function MatchDetailPage() {
 
       {(tab === "overs" || tab === "graphs") && (
         <section className="w-full bg-white px-4 py-8 text-center text-sm text-gray-600">
-          {tab === "overs"
-            ? `1st Inn: ${inn1.overs} ov (CRR ${inn1.crr}) · 2nd Inn: ${inn2.overs} ov (CRR ${inn2.crr})`
-            : "Graphs live scoring data ke saath update hongi."}
+          {tab === "overs" ? `1st Inn: ${inn1.overs} ov (CRR ${inn1.crr}) · 2nd Inn: ${inn2.overs} ov (CRR ${inn2.crr})` : "Graphs live scoring data ke saath update hongi."}
         </section>
       )}
 
