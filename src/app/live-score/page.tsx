@@ -77,7 +77,7 @@ function shortTeamName(name = "") {
 }
 
 
-function __pickOneMatch<T extends { id?: string; status?: string }>(arr: T[]): T[] {
+function __pickOneMatch<T extends { id?: string; status?: string; result?: string }>(arr: T[]): T[] {
   if (typeof window !== "undefined") {
     const mid = new URLSearchParams(window.location.search).get("matchId");
     if (mid) {
@@ -86,7 +86,12 @@ function __pickOneMatch<T extends { id?: string; status?: string }>(arr: T[]): T
     }
   }
   const live = arr.filter((m) => String(m.status || "").toLowerCase() === "live");
-  return (live.length > 0 ? live : arr).slice(0, 1);
+  if (live.length > 0) return live.slice(0, 1);
+  const done = arr.filter((m) => {
+    const st = String(m.status || "").toLowerCase();
+    return st === "completed" || st === "finished" || Boolean(m.result);
+  });
+  return (done.length > 0 ? done : arr).slice(0, 1);
 }
 
 export default function PublicLiveScore() {

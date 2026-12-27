@@ -1,16 +1,21 @@
-import ProScorecardView from "@/components/ProScorecardView";
+"use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-function __sortScorecardMatches<T extends { status?: string; result?: string }>(arr: T[]): T[] {
-  const rank = (m: T) => {
-    const st = String(m.status || "").toLowerCase();
-    if (st === "live") return 0;
-    if (st === "completed" || st === "finished" || m.result) return 1;
-    return 2;
-  };
-  return [...arr].sort((a, b) => rank(a) - rank(b));
-}
+export default function ScorecardsRedirectPage() {
+  const router = useRouter();
 
-export default function PublicScorecardsPage() {
-  return <ProScorecardView />;
+  useEffect(() => {
+    const qs = typeof window !== "undefined" ? window.location.search : "";
+    router.replace(`/live-score${qs}`);
+  }, [router]);
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#f2f5f7]">
+      <p className="text-sm font-bold" style={{ color: "#007a5e" }}>
+        Opening Cricbuzz Score View...
+      </p>
+    </main>
+  );
 }
