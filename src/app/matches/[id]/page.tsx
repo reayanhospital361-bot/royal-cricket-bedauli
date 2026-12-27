@@ -86,8 +86,10 @@ export default function MatchDetailPage() {
   const scheduleLabel = formatTournamentSchedule(match ?? {});
 
   const battingTeam = match?.currentBattingTeam === "B" ? teamB : teamA;
-  const runs = Number(match?.runs || 0);
-  const wickets = Number(match?.wickets || 0);
+  const histRuns = (match?.scoreHistory || []).filter((b) => (b.innings || 1) === Number(match?.innings || 1)).reduce((sum, b) => sum + Number(b.runs || 0) + Number(b.extraRuns || 0), 0);
+  const histWkts = (match?.scoreHistory || []).filter((b) => (b.innings || 1) === Number(match?.innings || 1) && (b.isWicket || b.bowlerWicket)).length;
+  const runs = Number(match?.runs || 0) || histRuns;
+  const wickets = Number(match?.wickets || 0) || histWkts;
   const innings = Number(match?.innings || 1);
 
   const history = useMemo(
@@ -156,7 +158,7 @@ export default function MatchDetailPage() {
   ];
 
   return (
-    <main className="fixed inset-0 z-40 w-screen overflow-y-auto overflow-x-hidden bg-[#f3f4f6] pb-24 text-[#111827]">
+    <div style={{ position: "fixed", inset: 0, width: "100vw", maxWidth: "100vw", margin: 0, padding: "0 0 84px 0", zIndex: 9999 }} className="overflow-y-auto overflow-x-hidden bg-[#f3f4f6] text-[#111827]">
       <header className="sticky top-0 z-20 w-full bg-[#009270] !text-white shadow-sm">
         <div className="flex w-full items-center justify-between px-4 py-3">
           <Link href="/" className="text-lg font-bold leading-none !text-white !no-underline">←</Link>
@@ -322,6 +324,6 @@ export default function MatchDetailPage() {
         <Link href="/videos" className="flex flex-col items-center !text-gray-600 !no-underline"><span>▶</span><span>Videos</span></Link>
         <Link href="/news" className="flex flex-col items-center !text-gray-600 !no-underline"><span>📰</span><span>News</span></Link>
       </footer>
-    </main>
+    </div>
   );
 }
