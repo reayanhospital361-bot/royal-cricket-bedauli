@@ -1,5 +1,6 @@
 "use client";
 
+const cleanDoc = (obj: Record<string, unknown>) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 import { useEffect, useMemo, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -120,7 +121,8 @@ export default function TeamsPlayersAdminPage() {
     if (!pName.trim()) return;
     setSaving(true);
     try {
-      await addDoc(collection(db, "players"), {
+    if (typeof pPhoto === "string" && pPhoto.length > 750000) { alert("Player photo size zyada hai, thodi chhoti photo select karein."); return; }
+      await addDoc(collection(db, "players"), cleanDoc({
         name: pName.trim(),
         teamName: pTeam || "Unassigned",
         role: pRole,
@@ -129,7 +131,7 @@ export default function TeamsPlayersAdminPage() {
         jerseyNo: pJersey.trim(),
         photo: pPhoto,
         createdAt: Date.now(),
-      });
+      }));
       setPName(""); setPJersey(""); setPPhoto("");
     } catch {
       alert("Player save nahi ho saka.");
