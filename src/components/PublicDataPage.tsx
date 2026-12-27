@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import { useEffect, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -137,7 +138,7 @@ export default function PublicDataPage({
 
                       {!live && !completed && (
                         <div className="mt-4 rounded-lg bg-[#f7faf8] p-3 text-center text-xs text-gray-600">
-                          {item.matchDate || "Date not announced"} • {item.overs || "-"} Overs
+                          {item.matchDate || formatTournamentSchedule()} • {item.overs || "-"} Overs
                         </div>
                       )}
 

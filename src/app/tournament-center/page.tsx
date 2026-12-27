@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
@@ -167,7 +168,7 @@ function MatchCard({ match }: { match: Match }) {
       )}
 
       <div className="mt-3 flex justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-        <span>{match.matchDate || "Date not announced"}</span>
+        <span>{match.matchDate || formatTournamentSchedule()}</span>
         <span>{match.venue || "Venue TBA"}</span>
       </div>
     </article>

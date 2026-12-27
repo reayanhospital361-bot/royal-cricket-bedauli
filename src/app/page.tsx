@@ -1,4 +1,5 @@
 "use client";
+import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import HomeLiveStream from "@/components/HomeLiveStream";
 import CricbuzzMatchStrip from "@/components/CricbuzzMatchStrip";
 
@@ -306,7 +307,7 @@ export default function Home() {
                       )}
                       {!live && !completed && (
                         <p className="text-[11px] text-gray-500">
-                          {match.matchDate || "Date not announced"}
+                          {match.matchDate || formatTournamentSchedule()}
                         </p>
                       )}
                     </div>
@@ -419,7 +420,7 @@ export default function Home() {
                 <div key={match.id} className="flex items-center justify-between gap-3 border-b p-3">
                   <div className="min-w-0">
                     <p className="truncate text-xs font-black">{match.teamA || "Team A"} vs {match.teamB || "Team B"}</p>
-                    <p className="mt-1 text-[10px] text-gray-500">{match.matchDate || "Date not announced"} • {match.venue || "Bedauli"}</p>
+                    <p className="mt-1 text-[10px] text-gray-500">{match.matchDate || formatTournamentSchedule()} • {match.venue || "Bedauli"}</p>
                   </div>
                   <span className="shrink-0 rounded bg-yellow-100 px-2 py-1 text-[9px] font-black text-yellow-800">UPCOMING</span>
                 </div>
