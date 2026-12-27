@@ -102,6 +102,7 @@ export default function RootLayout({
         <SiteEnhancements />
         {children}
         <PWARegister />
+        <script dangerouslySetInnerHTML={{ __html: "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__deferredInstallPrompt=e;});" }} />
       </body>
     </html>
   );

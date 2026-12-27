@@ -45,6 +45,7 @@ const MENU_GROUPS = [
 export default function MenuPage() {
   const router = useRouter();
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const getSavedPrompt = () => (typeof window !== "undefined" ? (window as unknown as { __deferredInstallPrompt?: BeforeInstallPromptEvent }).__deferredInstallPrompt || null : null);
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
@@ -57,9 +58,11 @@ export default function MenuPage() {
   }, []);
 
   async function handleGetApp() {
-    if (installPrompt) {
-      await installPrompt.prompt();
+    const promptEvent = installPrompt || getSavedPrompt();
+    if (promptEvent) {
+      await promptEvent.prompt();
       setInstallPrompt(null);
+      (window as unknown as { __deferredInstallPrompt?: BeforeInstallPromptEvent }).__deferredInstallPrompt = undefined;
     } else {
       setShowGuide(true);
     }
