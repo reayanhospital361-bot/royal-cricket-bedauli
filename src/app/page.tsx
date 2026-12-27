@@ -1,5 +1,4 @@
 "use client";
-import MatchScheduleCard from "@/components/MatchScheduleCard";
 import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import HomeLiveStream from "@/components/HomeLiveStream";
 import CricbuzzMatchStrip from "@/components/CricbuzzMatchStrip";
@@ -480,7 +479,6 @@ export default function Home() {
       
       <ClubInfoSection />
     
-<div className="my-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><MatchScheduleCard match={{ id: "featured-1", title: "1st Match", tournamentName: "Royal Cricket Bedauli", teamA: "Royal Cricket Bedauli", teamB: "Challengers XI", startDate: "", startTime: "", venue: "Bedauli" }} /></div>
 </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white shadow-[0_-3px_12px_rgba(0,0,0,0.08)] lg:hidden">

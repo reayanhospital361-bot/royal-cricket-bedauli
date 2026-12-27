@@ -1,7 +1,6 @@
 "use client";
 
 import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
-import MatchScheduleCard from "@/components/MatchScheduleCard";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
@@ -541,7 +540,6 @@ export default function TournamentCenterPage() {
       </section>
 
 
-<div className="my-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><MatchScheduleCard match={{ id: "featured-1", title: "1st Match", tournamentName: "Royal Cricket Bedauli", teamA: "Royal Cricket Bedauli", teamB: "Challengers XI", startDate: "", startTime: "", venue: "Bedauli" }} /></div>
 </main>
   );
 }
