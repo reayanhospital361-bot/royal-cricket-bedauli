@@ -496,13 +496,22 @@ export default function TournamentManagementAdminPage() {
                             <p className="text-[11px] text-slate-400">{team.group}</p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTeam(team.id)}
-                          className="text-xs font-bold text-red-400 hover:underline"
-                        >
-                          Remove
-                        </button>
+                        <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => startEditTeam(team)}
+                    className="text-xs font-bold text-amber-400 hover:underline"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTeam(team.id)}
+                    className="text-xs font-bold text-red-400 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
                       </div>
                     ))
                   )}
