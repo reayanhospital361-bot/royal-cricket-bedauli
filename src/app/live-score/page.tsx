@@ -951,7 +951,12 @@ export default function PublicLiveScore() {
 
                 
 
-                <div className="divide-y divide-gray-100 px-4 py-2">
+                {((matchData.m as any)?.tossText || (matchData.m as any)?.toss) && (
+                <div className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-900">
+                  🪙 Toss: {(matchData.m as any)?.tossText || (matchData.m as any)?.toss}
+                </div>
+              )}
+              <div className="divide-y divide-gray-100 px-4 py-2">
                   {[...(matchData.m.customCommentary || [])].reverse().map((c, idx) => (
                     <div key={c.id || idx} className="py-3 text-[13.5px] leading-relaxed text-[#222222]">
                       <span className="mr-1.5 font-bold text-[#111111]">
