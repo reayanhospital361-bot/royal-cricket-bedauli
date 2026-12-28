@@ -1019,8 +1019,8 @@ export default function PublicLiveScore() {
             )}
 
             {activeTab === "Scorecard" && (
-              <div className="p-4">
-                <div className="mb-4 flex gap-2">
+              <div className="px-0 pb-4">
+                <div className="mb-2.5 flex flex-wrap gap-2 px-3 pt-2">
                   {[1, 2].map((num) => (
                     <button
                       key={num}
@@ -1038,11 +1038,8 @@ export default function PublicLiveScore() {
                 </div>
 
                 <CricbuzzScorecardBar />
-          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">
-                  Batting
-                </h3>
-                <div className="mb-4 overflow-hidden border-y border-gray-200 bg-white">
-                  <table className="w-full table-fixed border-collapse w-full text-left text-xs">
+          <div className="mb-4 overflow-hidden border-y border-gray-200 bg-white">
+                  <table className="w-full table-fixed border-collapse text-left text-xs">
                     <thead className="bg-gray-50 text-gray-500">
                       <tr>
                         <th className="w-[38%] pl-2 pr-1 text-left py-2 text-xs font-medium text-gray-600">Batter</th>
