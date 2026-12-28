@@ -238,7 +238,7 @@ export default function PublicMatchesPage() {
 
                     {/* Action Link */}
                     <Link
-                      href={`/matches/${m.id}`}
+                      href={`/live-score?matchId=${m.id}`}
                       className="block w-full rounded-xl bg-[#009270] py-2 text-center text-xs font-black uppercase tracking-wider shadow-sm"
                       style={{ color: "#ffffff" }}
                     >

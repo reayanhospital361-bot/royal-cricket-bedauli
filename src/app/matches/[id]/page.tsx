@@ -115,7 +115,8 @@ function calcRR(runs = 0, balls = 0): string {
   return balls ? ((runs * 6) / balls).toFixed(2) : "0.00";
 }
 
-function getLiveCreaseBatters(batters: any[], liveScore: any): any[] {
+type CreaseBatter = { name: string; runs: number; balls: number; fours: number; sixes: number; sr: string; outText?: string };
+function getLiveCreaseBatters(batters: CreaseBatter[], liveScore: any): CreaseBatter[] {
   const list = Array.isArray(batters) ? batters : [];
   const byName = new Map(list.map((b) => [String(b.name || "").trim().toLowerCase(), b]));
   const outNames = new Set(
@@ -124,7 +125,7 @@ function getLiveCreaseBatters(batters: any[], liveScore: any): any[] {
       .map((b) => String(b.name || "").trim().toLowerCase())
   );
   const notOut = list.filter((b) => !b.outText || b.outText === "batting");
-  const result: any[] = [];
+  const result: CreaseBatter[] = [];
   const added = new Set<string>();
   const addName = (raw: any) => {
     const nm = String(raw || "").trim();
@@ -418,7 +419,7 @@ export default function MatchDetailPage() {
         <div className="flex w-full items-center justify-between px-4 py-3">
           <Link href="/" className="text-lg font-bold leading-none !text-white !no-underline">←</Link>
           <Link href="/" className="text-base font-extrabold tracking-tight !text-white !no-underline">Royal Cricket</Link>
-          <Link href="/live-score" className="rounded-full bg-white px-3 py-1 text-[11px] font-extrabold !text-[#009270] !no-underline">LIVE CONSOLE</Link>
+          <span className="w-8" />
         </div>
         <div className="flex w-full items-start justify-between gap-2 px-4 pb-2">
           <h1 className="!m-0 text-[13px] font-medium leading-snug !text-white">
@@ -529,9 +530,9 @@ export default function MatchDetailPage() {
               <span>Batter</span><span className="text-right">R</span><span className="text-right">B</span><span className="text-right">4s</span><span className="text-right">6s</span><span className="text-right">SR</span>
             </div>
             <div className="divide-y divide-gray-100">
-              {liveInn.batters.length ? liveInn.batters.slice(-2).map((b, i) => (
+              {liveInn.batters.length ? getLiveCreaseBatters(liveInn.batters, (match as Record<string, any> | null)?.liveScore).map((b, i) => (
                 <div key={i} className="grid grid-cols-[1fr_32px_32px_28px_28px_46px] items-center py-2.5">
-                  <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{b.name}{match?.striker === b.name ? " *" : ""}</span>
+                  <span className="truncate pr-2 font-semibold text-[#1d4ed8]">{b.name}{((match as Record<string, any> | null)?.liveScore?.striker || match?.striker) === b.name ? " *" : ""}</span>
                   <span className="text-right font-bold text-gray-900">{b.runs}</span>
                   <span className="text-right text-gray-700">{b.balls}</span>
                   <span className="text-right text-gray-700">{b.fours}</span>
