@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { getMessaging, getToken, isSupported } from "firebase/messaging";
 import app from "@/lib/firebase";
 
@@ -11,7 +12,16 @@ interface InstallPromptEvent extends Event {
 
 const VAPID_KEY = "BBtJn29xg0N99zQoGN35Vx7g0mPcXIi_aQSr_GfXSLQ1mMaWE0wEmlaxpuZ_8WUsME6F4EXX4DxGJ17AOfe6OiI";
 
-export default function PWARegister() {
+function PWARegisterInner() {
+  const pathname = usePathname();
+  const isAdminRoute = Boolean(pathname === "/admin" || pathname?.startsWith("/admin/"));
+  useEffect(() => {
+    document.body.classList.toggle("is-admin-route", isAdminRoute);
+    return () => {
+      document.body.classList.remove("is-admin-route");
+    };
+  }, [isAdminRoute]);
+
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -72,6 +82,7 @@ export default function PWARegister() {
     setInstallPrompt(null);
   }
 
+  if (isAdminRoute) return null;
   return (
     <>
       <div className="fixed bottom-20 right-3 z-50 flex max-w-[calc(100vw-24px)] flex-col items-end gap-2">
@@ -86,5 +97,13 @@ export default function PWARegister() {
         {notice && <p role="status" className="max-w-xs rounded-lg bg-white p-3 text-xs font-semibold text-gray-800 shadow-lg">{notice}</p>}
       </div>
     </>
+  );
+}
+
+export default function PWARegister() {
+  return (
+    <Suspense fallback={null}>
+      <PWARegisterInner />
+    </Suspense>
   );
 }
