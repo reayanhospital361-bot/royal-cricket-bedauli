@@ -116,7 +116,7 @@ export default function AdminDashboard() {
     };
 
     const stopMatches = onSnapshot(
-      collection(db, "matches"),
+      collection(db, "publicMatches"),
       (snapshot) => {
         const allMatches = snapshot.docs.map((item) => item.data());
 

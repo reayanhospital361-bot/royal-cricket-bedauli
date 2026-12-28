@@ -105,7 +105,7 @@ export default function TournamentPlayoffsPage() {
         const [tournamentSnap, teamSnap, matchSnap] = await Promise.all([
           getDocs(collection(db, "tournaments")),
           getDocs(collection(db, "teams")),
-          getDocs(collection(db, "matches")),
+          getDocs(collection(db, "publicMatches")),
         ]);
 
         const tournamentData = tournamentSnap.docs.map(d => ({
@@ -244,7 +244,7 @@ export default function TournamentPlayoffsPage() {
   ) {
     if (!tournament) return;
 
-    const matchRef = doc(collection(db, "matches"));
+    const matchRef = doc(collection(db, "publicMatches"));
 
     const data = {
       teamA: teamA.name,
@@ -455,7 +455,7 @@ export default function TournamentPlayoffsPage() {
   }
 
   async function refreshMatches() {
-    const snap = await getDocs(collection(db, "matches"));
+    const snap = await getDocs(collection(db, "publicMatches"));
 
     setMatches(
       snap.docs.map(d => ({

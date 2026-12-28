@@ -39,7 +39,7 @@ export default function CricbuzzOversView() {
   const [activeInn, setActiveInn] = useState<1 | 2>(1);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "matches"), (snap) => {
+    const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
       setMatches(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
     return () => unsub();
@@ -50,7 +50,7 @@ export default function CricbuzzOversView() {
   useEffect(() => {
     if (!match?.id) return;
     if (Number(match.currentInnings) === 2 || match.innings2) setActiveInn(2);
-    const unsub = onSnapshot(collection(db, "matches", match.id, "balls"), (snap) => {
+    const unsub = onSnapshot(collection(db, "publicMatches", match.id, "balls"), (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }) as AnyObj)
         .sort((a, b) => Number(a.timestamp || a.createdAt || 0) - Number(b.timestamp || b.createdAt || 0));

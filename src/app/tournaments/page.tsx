@@ -49,7 +49,7 @@ export default function PublicTournamentsPage() {
     const u2 = onSnapshot(collection(db, "teams"), (snap) => {
       setTeams(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as TeamDoc));
     });
-    const u3 = onSnapshot(collection(db, "matches"), (snap) => {
+    const u3 = onSnapshot(collection(db, "publicMatches"), (snap) => {
       setMatches(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as MatchDoc));
     });
     return () => { u1(); u2(); u3(); };

@@ -64,7 +64,7 @@ export default function PublicPointsTablePage() {
       try {
         const [tSnap, mSnap] = await Promise.all([
           getDocs(collection(db, "teams")),
-          getDocs(collection(db, "matches")),
+          getDocs(collection(db, "publicMatches")),
         ]);
         setTeams(
           tSnap.docs.map((d) => {

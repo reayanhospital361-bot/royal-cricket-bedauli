@@ -47,7 +47,7 @@ export default function CricbuzzScorecardBar() {
   });
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "matches"), (snap) => {
+    const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
       setMatches(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
     return () => unsub();

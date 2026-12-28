@@ -76,14 +76,14 @@ export default function TournamentUpdateCard() {
     <form onSubmit={async (e) => {
       await onUpdate(e);
       try {
-        const snap = await getDocs(collection(db, "matches"));
+        const snap = await getDocs(collection(db, "publicMatches"));
         const sched = startDate && startTime ? `${startDate}T${startTime}` : startDate;
         await Promise.all(
           snap.docs.map((d) => {
             const m = d.data() as Record<string, any>;
             const st = String(m.status || "upcoming").toLowerCase();
             if (m.tournamentId === id || st === "upcoming") {
-              return updateDoc(doc(db, "matches", d.id), {
+              return updateDoc(doc(db, "publicMatches", d.id), {
                 startDate,
                 matchDate: startDate,
                 startTime,

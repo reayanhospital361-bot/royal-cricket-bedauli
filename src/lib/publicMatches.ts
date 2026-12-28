@@ -2,7 +2,7 @@ import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 
 export async function publishMatch(matchId: string) {
-  const snapshot = await getDoc(doc(db, "matches", matchId));
+  const snapshot = await getDoc(doc(db, "publicMatches", matchId));
   if (!snapshot.exists()) return;
 
   const m = snapshot.data();

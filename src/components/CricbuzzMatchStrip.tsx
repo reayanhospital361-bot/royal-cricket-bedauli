@@ -36,7 +36,7 @@ export default function CricbuzzMatchStrip() {
   const [matches, setMatches] = useState<MatchDoc[]>([]);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "matches"), (snap) => {
+    const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as MatchDoc);
       setMatches(list);
     });
