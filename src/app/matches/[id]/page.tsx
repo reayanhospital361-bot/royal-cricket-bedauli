@@ -340,7 +340,9 @@ export default function MatchDetailPage() {
   const isTimeUp = Boolean(matchStartTs && nowMs >= matchStartTs);
   const statusLower = (match?.status || "upcoming").toLowerCase();
   const isLiveStatus = ["live", "in_progress", "ongoing", "innings_break"].includes(statusLower);
-  const isUpcoming = !isLiveStatus && !inn1.hasData && !inn2.hasData && !match?.result && statusLower !== "completed";
+  const mLiveAny = (match as Record<string, any> | null)?.liveScore || {};
+  const hasLiveScore = Number(mLiveAny.runs || 0) > 0 || Number(mLiveAny.wickets || 0) > 0 || Number(mLiveAny.balls || 0) > 0 || Number(mLiveAny.overs || 0) > 0;
+  const isUpcoming = !isTimeUp && !isLiveStatus && !hasLiveScore && !inn1.hasData && !inn2.hasData && !match?.result && statusLower !== "completed";
   const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
   const tabs: { key: TabKey; label: string }[] = [
