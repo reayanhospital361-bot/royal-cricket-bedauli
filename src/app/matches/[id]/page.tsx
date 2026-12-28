@@ -539,8 +539,8 @@ export default function MatchDetailPage() {
       )}
 
       {tab === "squads" && (() => {
-        const sqA = resolvedSquadA;
-        const sqB = resolvedSquadB;
+        let sqA = [...resolvedSquadA];
+        let sqB = [...resolvedSquadB];
             const findCap = (target: string) => {
               const norm = (v: string) => v.toLowerCase().replace(/\bclub\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
               const nTarget = norm(target || "");
@@ -554,6 +554,8 @@ export default function MatchDetailPage() {
             const capA = findCap(teamA);
             const capB = findCap(teamB);
             const isCap = (p: string, cap: string) => Boolean(cap && p.trim().toLowerCase() === cap.toLowerCase());
+            if (capA && !sqA.some((p) => isCap(p, capA))) sqA = [capA, ...sqA];
+            if (capB && !sqB.some((p) => isCap(p, capB))) sqB = [capB, ...sqB];
         const maxRows = Math.max(sqA.length, sqB.length);
         const getInitials = (name: string) =>
           name.replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "P";
