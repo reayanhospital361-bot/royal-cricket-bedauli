@@ -305,13 +305,21 @@ export default function MatchDetailPage() {
   const matchStartTs = useMemo(() => {
     const direct = parseMatchTimestamp(match as Record<string, any> | null);
     if (direct) return direct;
-    const t = tournamentDocs.find((x) => x.startDate || x.scheduledAt) || tournamentDocs[0] || null;
+    const mAny = match as Record<string, any> | null;
+    const t =
+      tournamentDocs.find((x) => mAny?.tournamentId && x.id === mAny.tournamentId) ||
+      tournamentDocs.find((x) => mAny?.tournamentName && String(x.name || "").trim().toLowerCase() === String(mAny.tournamentName).trim().toLowerCase()) ||
+      tournamentDocs.find((x) => x.startDate || x.scheduledAt) ||
+      tournamentDocs[0] ||
+      null;
     return parseMatchTimestamp(t);
   }, [match, tournamentDocs]);
   const countdownText = useMemo(() => formatCountdown(matchStartTs, nowMs), [matchStartTs, nowMs]);
   const startLabelText = useMemo(() => formatStartLabel(matchStartTs, scheduleLabel), [matchStartTs, scheduleLabel]);
   const isTimeUp = Boolean(matchStartTs && nowMs >= matchStartTs);
-  const isUpcoming = !isTimeUp && !inn1.hasData && !inn2.hasData && !match?.result && (match?.status || "upcoming").toLowerCase() !== "completed";
+  const statusLower = (match?.status || "upcoming").toLowerCase();
+  const isLiveStatus = ["live", "in_progress", "ongoing", "innings_break"].includes(statusLower);
+  const isUpcoming = !isLiveStatus && !inn1.hasData && !inn2.hasData && !match?.result && statusLower !== "completed";
   const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
   const tabs: { key: TabKey; label: string }[] = [
@@ -344,7 +352,7 @@ export default function MatchDetailPage() {
         <div className="w-full bg-white">
           <section className="border-b border-gray-200 px-4 py-7 text-center">
             <div className="text-2xl font-extrabold tracking-wide text-gray-900">
-              {countdownText || "UPCOMING"}
+              {countdownText || (isTimeUp ? "Match starting soon" : "UPCOMING")}
             </div>
             <p className="mt-3 text-sm font-medium text-[#c27803]">
               Match starts at {startLabelText}
