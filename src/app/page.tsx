@@ -83,6 +83,29 @@ function SectionTitle({
   );
 }
 
+function getHomeBattingSide(m: any): "A" | "B" {
+  const tA = String(m?.teamA || "").trim().toLowerCase();
+  const tB = String(m?.teamB || "").trim().toLowerCase();
+  const exp = String(m?.battingTeam || m?.liveScore?.battingTeam || "").trim().toLowerCase();
+  if (exp && tB && exp === tB) return "B";
+  if (exp && tA && exp === tA) return "A";
+  if (m?.currentBattingTeam === "B") return "B";
+  if (m?.currentBattingTeam === "A") return "A";
+  const inn = Number(m?.innings || m?.liveScore?.innings || 1);
+  const tw = String(m?.tossWinner || "").trim().toLowerCase();
+  const td = String(m?.tossDecision || "").trim().toLowerCase();
+  if (inn === 1 && tw && td) {
+    if (td.includes("bowl")) {
+      if (tw === tA) return "B";
+      if (tw === tB) return "A";
+    } else if (td.includes("bat")) {
+      if (tw === tA) return "A";
+      if (tw === tB) return "B";
+    }
+  }
+  return "A";
+}
+
 export default function Home() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [news, setNews] = useState<ContentItem[]>([]);
@@ -193,11 +216,10 @@ export default function Home() {
                 href="/live-score"
                 className="shrink-0 font-bold hover:text-yellow-300"
               >
-                {match.teamA || "Team A"}{" "}
-                {match.liveScore?.runs ?? 0}/
-                {match.liveScore?.wickets ?? 0} vs{" "}
-                {match.teamB || "Team B"} • OV{" "}
-                {getOvers(match.liveScore?.balls || 0)}
+                {getHomeBattingSide(match) === "B" ? (match.teamB || "Team B") : (match.teamA || "Team A")}{" "}
+                  {match.liveScore?.runs ?? 0}/{match.liveScore?.wickets ?? 0} vs{" "}
+                  {getHomeBattingSide(match) === "B" ? (match.teamA || "Team A") : (match.teamB || "Team B")} • OV{" "}
+                  {getOvers(match.liveScore?.balls || 0)}
               </Link>
             ))
           ) : (
@@ -246,9 +268,16 @@ export default function Home() {
             </div>
           ) : (
             <div className="flex snap-x gap-3 overflow-x-auto pb-3 [scrollbar-width:thin]">
-              {matches.slice(0, 8).map((match) => {
+              {matches.filter((m) => String(m.teamA || "").trim() || String(m.teamB || "").trim()).slice(0, 8).map((match) => {
                 const live = match.status === "Live";
                 const completed = match.status === "Completed";
+            const batSide = getHomeBattingSide(match);
+            const liveScoreText = `${match.liveScore?.runs ?? 0}/${match.liveScore?.wickets ?? 0}`;
+            const inn1Data = (match as any)?.firstInnings;
+            const inn1Text = inn1Data ? `${inn1Data.runs ?? 0}/${inn1Data.wickets ?? 0}` : "";
+            const inn1IsA = Boolean(inn1Data?.team && String(inn1Data.team).trim().toLowerCase() === String(match.teamA || "").trim().toLowerCase());
+            const teamAScoreText = batSide === "A" ? liveScoreText : (inn1Text && inn1IsA ? inn1Text : (live ? "Yet to bat" : ""));
+            const teamBScoreText = batSide === "B" && (live || completed) ? liveScoreText : (inn1Text && !inn1IsA ? inn1Text : "VS");
 
                 return (
                   <article
@@ -279,8 +308,7 @@ export default function Home() {
                         </span>
                         {live && (
                           <strong className="shrink-0 text-base text-[#007a5e]">
-                            {match.liveScore?.runs ?? 0}/
-                            {match.liveScore?.wickets ?? 0}
+                            <span className={batSide === "A" ? "" : "text-xs font-semibold text-gray-400"}>{teamAScoreText}</span>
                           </strong>
                         )}
                       </div>
@@ -289,7 +317,7 @@ export default function Home() {
                           {match.teamB || "Team B"}
                         </span>
                         <span className="shrink-0 text-[10px] font-black text-gray-400">
-                          VS
+                          <span className={batSide === "B" && (live || completed) ? "text-sm font-black text-[#009270]" : ""}>{teamBScoreText}</span>
                         </span>
                       </div>
                       {live && (

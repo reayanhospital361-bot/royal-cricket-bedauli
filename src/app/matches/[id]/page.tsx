@@ -115,6 +115,42 @@ function calcRR(runs = 0, balls = 0): string {
   return balls ? ((runs * 6) / balls).toFixed(2) : "0.00";
 }
 
+function getLiveCreaseBatters(batters: any[], liveScore: any): any[] {
+  const list = Array.isArray(batters) ? batters : [];
+  const byName = new Map(list.map((b) => [String(b.name || "").trim().toLowerCase(), b]));
+  const outNames = new Set(
+    list
+      .filter((b) => b.outText && b.outText !== "batting")
+      .map((b) => String(b.name || "").trim().toLowerCase())
+  );
+  const notOut = list.filter((b) => !b.outText || b.outText === "batting");
+  const result: any[] = [];
+  const added = new Set<string>();
+  const addName = (raw: any) => {
+    const nm = String(raw || "").trim();
+    if (!nm) return;
+    const low = nm.toLowerCase();
+    if (added.has(low) || outNames.has(low)) return;
+    const found = byName.get(low);
+    if (found) {
+      result.push(found);
+    } else {
+      result.push({ name: nm, runs: 0, balls: 0, fours: 0, sixes: 0, sr: "0.00", outText: "batting" });
+    }
+    added.add(low);
+  };
+  addName(liveScore?.striker);
+  addName(liveScore?.nonStriker);
+  for (const b of notOut) {
+    const low = String(b.name || "").trim().toLowerCase();
+    if (!added.has(low) && !outNames.has(low) && result.length < 2) {
+      result.push(b);
+      added.add(low);
+    }
+  }
+  return result;
+}
+
 function buildInningsData(
   allBalls: BallRecord[],
   innNo: number,
@@ -183,7 +219,7 @@ function buildInningsData(
     else if (bName === curP.p2) { curP.p2R += r; if (legal) curP.p2B += 1; }
 
     const isWkt = Boolean(ball.isWicket || ball.bowlerWicket);
-    const ovStr = typeof ball.over === "number" && typeof ball.ball === "number" ? `${ball.over}.${ball.ball}` : ballsToOvers(legalBalls);
+    const ovStr = typeof ball.over === "number" && typeof ball.ball === "number" ? `${ball.over}.${ball.ball}` : (legal && legalBalls > 0 && legalBalls % 6 === 0 ? `${Math.floor(legalBalls / 6) - 1}.6` : ballsToOvers(legalBalls));
     const badge = isWkt ? "W" : exType ? `${exType}${r + ex > 1 ? `+${r + ex}` : ""}` : String(r);
     const badgeType = isWkt ? "wicket" : r === 6 ? "six" : r === 4 ? "four" : "normal";
     const autoText = isWkt
