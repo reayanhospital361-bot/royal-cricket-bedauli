@@ -17,7 +17,7 @@ export default function AdminTossPanel() {
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "matches"), (snap) => {
+    const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AnyObj);
       setMatches(list);
       if (!selectedId && list.length > 0) {
@@ -108,7 +108,7 @@ export default function AdminTossPanel() {
       const bowlingFirst = decision === "bat" ? otherTeam : winner;
       const tossText = `${winner} won the toss and elected to ${decision} first`;
 
-      await updateDoc(doc(db, "matches", match.id), {
+      await updateDoc(doc(db, "publicMatches", match.id), {
         tossWinner: winner,
         tossDecision: decision,
         tossText,
