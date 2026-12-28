@@ -25,6 +25,7 @@ type PlayerDoc = {
   bowlingStyle?: string;
   jerseyNo?: string;
   photo?: string;
+  isCaptain?: boolean;
   createdAt?: number;
 };
 
@@ -69,6 +70,7 @@ export default function TeamsPlayersAdminPage() {
   const [pBowl, setPBowl] = useState("Right-Arm Medium");
   const [pJersey, setPJersey] = useState("");
   const [pPhoto, setPPhoto] = useState("");
+  const [pIsCaptain, setPIsCaptain] = useState(false);
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
 
   // Filters
@@ -148,12 +150,13 @@ export default function TeamsPlayersAdminPage() {
     setPBowl(p.bowlingStyle || "Right-Arm Medium");
     setPJersey(p.jerseyNo || "");
     setPPhoto(p.photo || "");
+    setPIsCaptain(Boolean(p.isCaptain));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function cancelEditPlayer() {
     setEditingPlayerId(null);
-    setPName(""); setPTeam(""); setPRole("All-Rounder"); setPBat("Right-Hand Bat"); setPBowl("Right-Arm Medium"); setPJersey(""); setPPhoto("");
+    setPName(""); setPTeam(""); setPRole("All-Rounder"); setPBat("Right-Hand Bat"); setPBowl("Right-Arm Medium"); setPJersey(""); setPPhoto(""); setPIsCaptain(false);
   }
 
   async function handleAddPlayer(e: React.FormEvent) {
@@ -175,6 +178,7 @@ export default function TeamsPlayersAdminPage() {
       bowlingStyle: typeof pBowl === "string" ? pBowl : "",
       jerseyNo: typeof pJersey === "string" ? pJersey : "",
       photo: safePhoto,
+        isCaptain: pIsCaptain,
       createdAt: Date.now(),
     });
     if (editingPlayerId) {
@@ -185,7 +189,14 @@ export default function TeamsPlayersAdminPage() {
       }
     if (typeof setPName === "function") setPName("");
     if (typeof setPPhoto === "function") setPPhoto("");
-    if (typeof setPJersey === "function") setPJersey("");
+    if (pIsCaptain && pTeam) {
+        const matchedTeam = teams.find((t) => t.name === pTeam);
+        if (matchedTeam) {
+          await updateDoc(doc(db, "teams", matchedTeam.id), { captain: nameVal });
+        }
+      }
+      if (typeof setPJersey === "function") setPJersey("");
+      setPIsCaptain(false);
     alert("Player save ho gaya!");
   } catch (err: unknown) {
     const eObj = err as { code?: string; message?: string };
