@@ -69,6 +69,7 @@ export default function TeamsPlayersAdminPage() {
   const [pBowl, setPBowl] = useState("Right-Arm Medium");
   const [pJersey, setPJersey] = useState("");
   const [pPhoto, setPPhoto] = useState("");
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
 
   // Filters
   const [filterTeam, setFilterTeam] = useState("ALL");
@@ -138,6 +139,23 @@ export default function TeamsPlayersAdminPage() {
     await deleteDoc(doc(db, "teams", id));
   }
 
+  function handleEditPlayer(p: PlayerDoc) {
+    setEditingPlayerId(p.id);
+    setPName(p.name || "");
+    setPTeam(p.teamName || "");
+    setPRole(p.role || "All-Rounder");
+    setPBat(p.battingStyle || "Right-Hand Bat");
+    setPBowl(p.bowlingStyle || "Right-Arm Medium");
+    setPJersey(p.jerseyNo || "");
+    setPPhoto(p.photo || "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEditPlayer() {
+    setEditingPlayerId(null);
+    setPName(""); setPTeam(""); setPRole("All-Rounder"); setPBat("Right-Hand Bat"); setPBowl("Right-Arm Medium"); setPJersey(""); setPPhoto("");
+  }
+
   async function handleAddPlayer(e: React.FormEvent) {
   e.preventDefault();
   const nameVal = (typeof pName === "string" ? pName : "").trim();
@@ -159,7 +177,12 @@ export default function TeamsPlayersAdminPage() {
       photo: safePhoto,
       createdAt: Date.now(),
     });
-    await addDoc(collection(db, "players"), payload);
+    if (editingPlayerId) {
+        await updateDoc(doc(db, "players", editingPlayerId), payload);
+        setEditingPlayerId(null);
+      } else {
+        await addDoc(collection(db, "players"), payload);
+      }
     if (typeof setPName === "function") setPName("");
     if (typeof setPPhoto === "function") setPPhoto("");
     if (typeof setPJersey === "function") setPJersey("");
@@ -317,8 +340,13 @@ export default function TeamsPlayersAdminPage() {
                 </div>
               </div>
               <button type="submit" disabled={saving} className="w-full rounded-xl bg-yellow-400 py-2.5 text-xs font-black text-slate-950 hover:bg-yellow-300 disabled:opacity-50">
-                {saving ? "Saving..." : "Save Player"}
+                {saving ? "Saving..." : editingPlayerId ? "Update Player" : "Save Player"}
               </button>
+            {editingPlayerId && (
+              <button type="button" onClick={cancelEditPlayer} className="w-full rounded-xl border border-slate-700 bg-slate-800 py-2 text-xs font-bold text-slate-300">
+                Cancel Edit
+              </button>
+            )}
             </form>
           <PlayerBulkScanner defaultTeamName={typeof pTeam === "string" ? pTeam : "Royal cricket bedauli"} />
 
@@ -346,9 +374,14 @@ export default function TeamsPlayersAdminPage() {
                       <p className="text-[11px] text-emerald-400">{p.teamName || "Unassigned"} · {p.role}</p>
                     </div>
                   </div>
-                  <button type="button" onClick={() => handleDeletePlayer(p.id)} className="rounded-lg bg-red-950/70 px-2.5 py-1.5 text-xs font-bold text-red-400">
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => handleEditPlayer(p)} className="rounded-lg bg-amber-500/20 px-2.5 py-1.5 text-xs font-bold text-amber-300">
+                      Edit
+                    </button>
+                    <button type="button" onClick={() => handleDeletePlayer(p.id)} className="rounded-lg bg-red-950/70 px-2.5 py-1.5 text-xs font-bold text-red-400">
                     Delete
                   </button>
+                  </div>
                 </div>
               ))}
             </div>
