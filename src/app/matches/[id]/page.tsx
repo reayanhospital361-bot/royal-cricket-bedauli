@@ -55,15 +55,36 @@ type MatchDoc = {
 
 function parseMatchTimestamp(m: Record<string, any> | null): number | null {
   if (!m) return null;
-  const raw = m.scheduledAt || m.startDateTime || m.dateTime || m.startDate || m.matchDate || m.date;
+  const dateVal = m.date || m.matchDate || m.startDate;
+  const timeVal = String(m.time || m.matchTime || m.startTime || "").trim();
+  if (typeof dateVal === "string" && dateVal.trim() && timeVal) {
+    const dStr = dateVal.trim();
+    const ymd = dStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    const hm = timeVal.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+    if (ymd && hm) {
+      let hh = Number(hm[1]);
+      const mm = Number(hm[2]);
+      const ap = (hm[3] || "").toUpperCase();
+      if (ap === "PM" && hh < 12) hh += 12;
+      if (ap === "AM" && hh === 12) hh = 0;
+      const localTs = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), hh, mm, 0).getTime();
+      if (!Number.isNaN(localTs)) return localTs;
+    }
+    const combined = Date.parse(`${dStr}T${timeVal}`) || Date.parse(`${dStr} ${timeVal}`);
+    if (!Number.isNaN(combined)) return combined;
+  }
+  const raw = m.date || m.matchDate || m.scheduledAt || m.startDateTime || m.dateTime || m.startDate;
   if (!raw) return null;
   if (typeof raw === "object" && typeof raw.toDate === "function") return raw.toDate().getTime();
   if (typeof raw === "object" && typeof raw.seconds === "number") return raw.seconds * 1000;
   const dateStr = String(raw).trim();
-  const timeStr = String(m.startTime || m.matchTime || m.time || "").trim();
-  if (timeStr && !dateStr.includes("T") && !dateStr.includes(":")) {
-    const combined = Date.parse(`${dateStr}T${timeStr}`) || Date.parse(`${dateStr} ${timeStr}`);
+  if (timeVal && !dateStr.includes("T") && !dateStr.includes(":")) {
+    const combined = Date.parse(`${dateStr}T${timeVal}`) || Date.parse(`${dateStr} ${timeVal}`);
     if (!Number.isNaN(combined)) return combined;
+  }
+  const ymdOnly = dateStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (ymdOnly) {
+    return new Date(Number(ymdOnly[1]), Number(ymdOnly[2]) - 1, Number(ymdOnly[3]), 0, 0, 0).getTime();
   }
   const ts = Date.parse(dateStr);
   return Number.isNaN(ts) ? null : ts;
