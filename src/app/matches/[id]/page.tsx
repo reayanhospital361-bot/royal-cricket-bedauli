@@ -258,13 +258,13 @@ export default function MatchDetailPage() {
 
   useEffect(() => {
     if (!matchId) return;
-    return onSnapshot(doc(db, "matches", matchId), (snap) => {
+    return onSnapshot(doc(db, "publicMatches", matchId), (snap) => {
       if (snap.exists()) setMatch({ id: snap.id, ...(snap.data() as MatchDoc) });
     }, () => {});
   }, [matchId]);
 
   const teamA = match?.teamA || "Royal Cricket Bedauli";
-  const teamB = match?.teamB || "Bhaskunda";
+  const teamB = match?.teamB || "Team B";
   const shortA = teamA.slice(0, 3).toUpperCase();
   const shortB = teamB.slice(0, 3).toUpperCase();
   const tournament = match?.tournamentName || "Royal Cricket Bedauli";
@@ -272,7 +272,25 @@ export default function MatchDetailPage() {
   const curInn = Number(match?.innings || 1);
   const allHistory = useMemo(() => match?.scoreHistory || [], [match?.scoreHistory]);
 
-  const inn1Team = match?.firstInnings?.team || (curInn === 2 ? (match?.currentBattingTeam === "B" ? teamA : teamB) : (match?.currentBattingTeam === "B" ? teamB : teamA));
+  const mMeta = match as Record<string, any> | null;
+  const tALow = String(teamA || "").trim().toLowerCase();
+  const tBLow = String(teamB || "").trim().toLowerCase();
+  const expBat = String(mMeta?.battingTeam || mMeta?.liveScore?.battingTeam || "").trim().toLowerCase();
+  const twLow = String(mMeta?.tossWinner || "").trim().toLowerCase();
+  const tdLow = String(mMeta?.tossDecision || "").trim().toLowerCase();
+  let isTeamBBatNow = match?.currentBattingTeam === "B";
+  if (expBat && expBat === tBLow) isTeamBBatNow = true;
+  else if (expBat && expBat === tALow) isTeamBBatNow = false;
+  else if (curInn === 1 && twLow && tdLow) {
+    if (tdLow.includes("bowl")) {
+      if (twLow === tALow) isTeamBBatNow = true;
+      else if (twLow === tBLow) isTeamBBatNow = false;
+    } else if (tdLow.includes("bat")) {
+      if (twLow === tALow) isTeamBBatNow = false;
+      else if (twLow === tBLow) isTeamBBatNow = true;
+    }
+  }
+  const inn1Team = match?.firstInnings?.team || (curInn === 2 ? (isTeamBBatNow ? teamA : teamB) : (isTeamBBatNow ? teamB : teamA));
   const inn2Team = inn1Team === teamA ? teamB : teamA;
   const { resolvedSquadA, resolvedSquadB, playerRoles } = useMemo(() => {
     const roles: Record<string, string> = {};

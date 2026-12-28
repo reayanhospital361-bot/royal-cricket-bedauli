@@ -41,7 +41,7 @@ export default function PublicMatchesPage() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "matches"), (snap) => {
+    const unsub = onSnapshot(collection(db, "publicMatches"), (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }) as MatchDoc)
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
