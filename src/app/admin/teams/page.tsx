@@ -3,7 +3,7 @@
 import PlayerBulkScanner from "@/components/PlayerBulkScanner";
 const cleanDoc = (obj: Record<string, unknown>) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 import { useEffect, useMemo, useState } from "react";
-import { addDoc, collection, deleteDoc, doc, onSnapshot } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, onSnapshot , updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 type TeamDoc = {
@@ -59,6 +59,7 @@ export default function TeamsPlayersAdminPage() {
   const [tCaptain, setTCaptain] = useState("");
   const [tCity, setTCity] = useState("Bedauli");
   const [tLogo, setTLogo] = useState("");
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
 
   // Player Form
   const [pName, setPName] = useState("");
@@ -91,20 +92,40 @@ export default function TeamsPlayersAdminPage() {
     });
   }, [players, filterTeam, search]);
 
+  function handleEditTeam(t: TeamDoc) {
+    setEditingTeamId(t.id);
+    setTName(t.name || "");
+    setTShort(t.shortName || "");
+    setTCaptain(t.captain || "");
+    setTCity(t.city || "Bedauli");
+    setTLogo(t.logo || "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEditTeam() {
+    setEditingTeamId(null);
+    setTName(""); setTShort(""); setTCaptain(""); setTCity("Bedauli"); setTLogo("");
+  }
+
   async function handleAddTeam(e: React.FormEvent) {
     e.preventDefault();
     if (!tName.trim()) return;
     setSaving(true);
     try {
-      await addDoc(collection(db, "teams"), {
+      const payload = {
         name: tName.trim(),
         shortName: (tShort.trim() || tName.trim().slice(0, 3)).toUpperCase(),
         captain: tCaptain.trim(),
         city: tCity.trim(),
         logo: tLogo,
-        createdAt: Date.now(),
-      });
-      setTName(""); setTShort(""); setTCaptain(""); setTLogo("");
+      };
+      if (editingTeamId) {
+        await updateDoc(doc(db, "teams", editingTeamId), payload);
+        setEditingTeamId(null);
+      } else {
+        await addDoc(collection(db, "teams"), { ...payload, createdAt: Date.now() });
+      }
+      setTName(""); setTShort(""); setTCaptain(""); setTCity("Bedauli"); setTLogo("");
     } catch {
       alert("Team save nahi ho saki.");
     } finally {
@@ -218,8 +239,13 @@ export default function TeamsPlayersAdminPage() {
                 </div>
               </div>
               <button type="submit" disabled={saving} className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50">
-                {saving ? "Saving..." : "Save Team"}
+                {saving ? "Saving..." : editingTeamId ? "Update Team" : "Save Team"}
               </button>
+              {editingTeamId && (
+                <button type="button" onClick={cancelEditTeam} className="w-full rounded-xl border border-slate-700 bg-slate-800 py-2 text-xs font-bold text-slate-300">
+                  Cancel Edit
+                </button>
+              )}
             </form>
 
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -238,9 +264,14 @@ export default function TeamsPlayersAdminPage() {
                         </p>
                       </div>
                     </div>
-                    <button type="button" onClick={() => handleDeleteTeam(t.id)} className="rounded-lg bg-red-950/70 px-2.5 py-1.5 text-xs font-bold text-red-400">
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => handleEditTeam(t)} className="rounded-lg bg-amber-500/20 px-2.5 py-1.5 text-xs font-bold text-amber-300">
+                        Edit
+                      </button>
+                      <button type="button" onClick={() => handleDeleteTeam(t.id)} className="rounded-lg bg-red-950/70 px-2.5 py-1.5 text-xs font-bold text-red-400">
                       Delete
                     </button>
+                    </div>
                   </div>
                 );
               })}
