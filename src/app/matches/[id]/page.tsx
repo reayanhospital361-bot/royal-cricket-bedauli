@@ -579,7 +579,7 @@ export default function MatchDetailPage() {
             };
             const capA = findCap(teamA);
             const capB = findCap(teamB);
-            const isCap = (p: string, cap: string) => Boolean(cap && p.trim().toLowerCase() === cap.toLowerCase());
+            const isCap = (p: string, cap: string) => Boolean((cap && p.trim().toLowerCase() === cap.toLowerCase()) || playerDocs.some((pd) => pd.isCaptain && (pd.name || "").trim().toLowerCase() === p.trim().toLowerCase()));
             if (capA && !sqA.some((p) => isCap(p, capA))) sqA = [capA, ...sqA];
             if (capB && !sqB.some((p) => isCap(p, capB))) sqB = [capB, ...sqB];
         const maxRows = Math.max(sqA.length, sqB.length);
