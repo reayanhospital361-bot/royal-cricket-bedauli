@@ -219,7 +219,7 @@ export default function MatchDetailPage() {
     return () => clearInterval(t);
   }, []);
   const [teamsDocs, setTeamsDocs] = useState<Array<{ name?: string; captain?: string; players?: Array<string | { name?: string; role?: string }> }>>([]);
-  const [playerDocs, setPlayerDocs] = useState<Array<{ name?: string; teamName?: string; role?: string }>>([]);
+  const [playerDocs, setPlayerDocs] = useState<Array<{ name?: string; teamName?: string; role?: string; isCaptain?: boolean }>>([]);
   const [tournamentDocs, setTournamentDocs] = useState<Array<Record<string, any>>>([]);
 
   useEffect(() => {
@@ -227,7 +227,7 @@ export default function MatchDetailPage() {
       setTeamsDocs(snap.docs.map((d) => d.data() as { name?: string; captain?: string; players?: Array<string | { name?: string; role?: string }> }));
     }, () => {});
     const u2 = onSnapshot(collection(db, "players"), (snap) => {
-      setPlayerDocs(snap.docs.map((d) => d.data() as { name?: string; teamName?: string; role?: string }));
+      setPlayerDocs(snap.docs.map((d) => d.data() as { name?: string; teamName?: string; role?: string; isCaptain?: boolean }));
     }, () => {});
     const u3 = onSnapshot(collection(db, "tournaments"), (snap) => {
       setTournamentDocs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
@@ -363,11 +363,37 @@ export default function MatchDetailPage() {
             <div className="mt-3 space-y-4 text-[13px] leading-relaxed text-gray-700">
               <p>
                 <strong className="text-gray-900">{teamA} Squad:</strong>{" "}
-                {resolvedSquadA.length ? resolvedSquadA.join(", ") : "Squad list will be updated before toss."}
+                {(() => {
+  const norm = (v: string) => v.toLowerCase().replace(/\bclub\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const nT = norm(teamA || "");
+  const teamCap = teamsDocs.find((t) => {
+    const n = norm(t.name || "");
+    return n === nT || (n && nT && (n.includes(nT) || nT.includes(n)));
+  })?.captain?.trim() || "";
+  const isPlayerCap = (pName: string) =>
+    (teamCap && pName.trim().toLowerCase() === teamCap.toLowerCase()) ||
+    playerDocs.some((pd) => pd.isCaptain && (pd.name || "").trim().toLowerCase() === pName.trim().toLowerCase());
+  const list = [...resolvedSquadA];
+  if (teamCap && !list.some((p) => p.trim().toLowerCase() === teamCap.toLowerCase())) list.unshift(teamCap);
+  return list.length ? list.map((p) => (isPlayerCap(p) ? `${p} (C)` : p)).join(", ") : "Squad list will be updated before toss.";
+})()}
               </p>
               <p>
                 <strong className="text-gray-900">{teamB} Squad:</strong>{" "}
-                {resolvedSquadB.length ? resolvedSquadB.join(", ") : "Squad list will be updated before toss."}
+                {(() => {
+  const norm = (v: string) => v.toLowerCase().replace(/\bclub\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const nT = norm(teamB || "");
+  const teamCap = teamsDocs.find((t) => {
+    const n = norm(t.name || "");
+    return n === nT || (n && nT && (n.includes(nT) || nT.includes(n)));
+  })?.captain?.trim() || "";
+  const isPlayerCap = (pName: string) =>
+    (teamCap && pName.trim().toLowerCase() === teamCap.toLowerCase()) ||
+    playerDocs.some((pd) => pd.isCaptain && (pd.name || "").trim().toLowerCase() === pName.trim().toLowerCase());
+  const list = [...resolvedSquadB];
+  if (teamCap && !list.some((p) => p.trim().toLowerCase() === teamCap.toLowerCase())) list.unshift(teamCap);
+  return list.length ? list.map((p) => (isPlayerCap(p) ? `${p} (C)` : p)).join(", ") : "Squad list will be updated before toss.";
+})()}
               </p>
             </div>
           </section>
