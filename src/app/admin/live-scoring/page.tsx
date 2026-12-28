@@ -111,25 +111,43 @@ export default function LiveScoringAdminPage() {
   const [selectedId, setSelectedId] = useState("");
   const [striker, setStriker] = useState("");
   const [allPlayersList, setAllPlayersList] = useState<string[]>([]);
+  const [teamPlayersMap, setTeamPlayersMap] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
-    const names = new Set<string>();
-    const syncNames = () => setAllPlayersList(Array.from(names).sort((a, b) => a.localeCompare(b)));
+    const allNames = new Set<string>();
+    const byTeam: Record<string, Set<string>> = {};
+    const add = (teamRaw: any, nameRaw: any) => {
+      const n = String(nameRaw || "").trim();
+      if (!n) return;
+      allNames.add(n);
+      const t = String(teamRaw || "").trim().toLowerCase();
+      if (t) {
+        if (!byTeam[t]) byTeam[t] = new Set<string>();
+        byTeam[t].add(n);
+      }
+    };
+    const syncNames = () => {
+      setAllPlayersList(Array.from(allNames).sort((a, b) => a.localeCompare(b)));
+      const mapObj: Record<string, string[]> = {};
+      Object.keys(byTeam).forEach((k) => {
+        mapObj[k] = Array.from(byTeam[k]).sort((a, b) => a.localeCompare(b));
+      });
+      setTeamPlayersMap(mapObj);
+    };
     const u1 = onSnapshot(collection(db, "players"), (snap) => {
       snap.docs.forEach((d) => {
         const data = d.data() as Record<string, any>;
-        const n = String(data.name || data.playerName || data.fullName || "").trim();
-        if (n) names.add(n);
+        add(data.team || data.teamName || data.club, data.name || data.playerName || data.fullName);
       });
       syncNames();
     });
     const u2 = onSnapshot(collection(db, "teams"), (snap) => {
       snap.docs.forEach((d) => {
         const data = d.data() as Record<string, any>;
+        const tName = data.name || data.teamName || "";
         const arr = Array.isArray(data.players) ? data.players : Array.isArray(data.squad) ? data.squad : [];
         arr.forEach((p: any) => {
-          const n = String(typeof p === "string" ? p : p?.name || p?.playerName || "").trim();
-          if (n) names.add(n);
+          add(tName, typeof p === "string" ? p : p?.name || p?.playerName);
         });
       });
       syncNames();
@@ -184,6 +202,16 @@ export default function LiveScoringAdminPage() {
     match?.bowlingTeam ||
     (battingTeam === match?.teamA ? match?.teamB : match?.teamA) ||
     "Team B";
+
+  const getPlayersForTeam = (tName: string) => {
+    const key = String(tName || "").trim().toLowerCase();
+    if (!key) return allPlayersList;
+    if (teamPlayersMap[key]?.length) return teamPlayersMap[key];
+    const matchedKey = Object.keys(teamPlayersMap).find((k) => k.includes(key) || key.includes(k));
+    return matchedKey && teamPlayersMap[matchedKey]?.length ? teamPlayersMap[matchedKey] : allPlayersList;
+  };
+  const battingPlayersList = getPlayersForTeam(battingTeam);
+  const bowlingPlayersList = getPlayersForTeam(bowlingTeam);
 
   const history = match?.scoreHistory || [];
   const inningsBalls = useMemo(
@@ -690,12 +718,12 @@ export default function LiveScoringAdminPage() {
                 <span className="font-bold text-yellow-300">{strikerStat.r} ({strikerStat.b})</span>
               </div>
               <select
-                  value={allPlayersList.includes(striker) ? striker : ""}
+                  value={battingPlayersList.includes(striker) ? striker : ""}
                   onChange={(e) => { if (e.target.value) setStriker(e.target.value); }}
                   className="mb-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
                 >
                   <option value="">-- Auto Select Striker --</option>
-                  {allPlayersList.map((p) => (
+                  {battingPlayersList.map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
@@ -714,12 +742,12 @@ export default function LiveScoringAdminPage() {
                 <span className="font-bold text-slate-300">{nonStrikerStat.r} ({nonStrikerStat.b})</span>
               </div>
               <select
-                  value={allPlayersList.includes(nonStriker) ? nonStriker : ""}
+                  value={battingPlayersList.includes(nonStriker) ? nonStriker : ""}
                   onChange={(e) => { if (e.target.value) setNonStriker(e.target.value); }}
                   className="mb-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
                 >
                   <option value="">-- Auto Select Non-Striker --</option>
-                  {allPlayersList.map((p) => (
+                  {battingPlayersList.map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
@@ -738,12 +766,12 @@ export default function LiveScoringAdminPage() {
                 <span className="font-bold text-blue-200">{formatOvers(bowlerStat.balls)}-{bowlerStat.r}-{bowlerStat.w}</span>
               </div>
               <select
-                  value={allPlayersList.includes(bowler) ? bowler : ""}
+                  value={bowlingPlayersList.includes(bowler) ? bowler : ""}
                   onChange={(e) => { if (e.target.value) setBowler(e.target.value); }}
                   className="mb-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
                 >
                   <option value="">-- Auto Select Bowler --</option>
-                  {allPlayersList.map((p) => (
+                  {bowlingPlayersList.map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
