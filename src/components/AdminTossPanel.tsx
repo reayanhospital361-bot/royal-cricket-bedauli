@@ -30,25 +30,52 @@ export default function AdminTossPanel() {
 
   // Sync automatically with the match dropdown on live scoring page
   useEffect(() => {
-    const syncSelect = () => {
-      const selects = Array.from(document.querySelectorAll("select"));
-      const vsSelect = selects.reverse().find((el) => {
-        const txt = el.options?.[el.selectedIndex]?.text || "";
-        return /\s+vs\s+/i.test(txt);
-      });
-      if (!vsSelect) return;
-      if (vsSelect.value && matches.some((m) => m.id === vsSelect.value)) {
-        setSelectedId(vsSelect.value);
-      }
-      const label = (vsSelect.options?.[vsSelect.selectedIndex]?.text || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    const applySelect = (el: HTMLSelectElement | null) => {
+      if (!el) return;
+      const rawTxt = el.options?.[el.selectedIndex]?.text || "";
+      if (!/\s+vs\s+/i.test(rawTxt)) return;
+      const label = rawTxt.replace(/\s*\([^)]*\)\s*$/, "").trim();
       const parts = label.split(/\s+vs\s+/i).map((x) => x.trim()).filter(Boolean);
       if (parts.length >= 2) {
         setDropdownTeams([parts[0], parts[1]]);
       }
+      if (el.value && matches.some((m) => m.id === el.value)) {
+        setSelectedId(el.value);
+      } else if (parts.length >= 2) {
+        const found = matches.find((m) => {
+          const a = String(m.teamA || m.team1 || "").toLowerCase();
+          const b = String(m.teamB || m.team2 || "").toLowerCase();
+          return a === parts[0].toLowerCase() && b === parts[1].toLowerCase();
+        });
+        if (found) setSelectedId(found.id);
+      }
     };
-    syncSelect();
-    const timer = setInterval(syncSelect, 800);
-    return () => clearInterval(timer);
+
+    const syncNearest = () => {
+      const selects = Array.from(document.querySelectorAll("select")).filter((el) =>
+        /\s+vs\s+/i.test(el.options?.[el.selectedIndex]?.text || "")
+      );
+      if (!selects.length) return;
+      const panelTop = ref.current ? ref.current.getBoundingClientRect().top : Infinity;
+      const above = selects.filter((el) => el.getBoundingClientRect().top <= panelTop);
+      const target = above.length ? above[above.length - 1] : selects[0];
+      applySelect(target);
+    };
+
+    const onChange = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      if (el && el.tagName === "SELECT") {
+        applySelect(el as HTMLSelectElement);
+      }
+    };
+
+    syncNearest();
+    document.addEventListener("change", onChange);
+    const timer = setInterval(syncNearest, 1000);
+    return () => {
+      document.removeEventListener("change", onChange);
+      clearInterval(timer);
+    };
   }, [matches]);
 
   const match = useMemo(() => {
