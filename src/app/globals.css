@@ -950,9 +950,10 @@ body:not(:has(.admin-content)) main select:focus {
   border-color: #17458b;
 }
 
-
-
 /* rcb-admin-fix */
+html body.is-admin-route {
+  color: #f1f5f9 !important;
+}
 html body.is-admin-route .text-white { color: #ffffff !important; }
 html body.is-admin-route .text-slate-100 { color: #f1f5f9 !important; }
 html body.is-admin-route .text-slate-200 { color: #e2e8f0 !important; }
@@ -961,6 +962,7 @@ html body.is-admin-route .text-slate-400 { color: #94a3b8 !important; }
 html body.is-admin-route .text-gray-100 { color: #f3f4f6 !important; }
 html body.is-admin-route .text-gray-200 { color: #e5e7eb !important; }
 html body.is-admin-route .text-gray-300 { color: #d1d5db !important; }
+html body.is-admin-route .text-gray-400 { color: #9ca3af !important; }
 html body.is-admin-route .text-emerald-300 { color: #6ee7b7 !important; }
 html body.is-admin-route .text-emerald-400 { color: #34d399 !important; }
 html body.is-admin-route .text-yellow-300 { color: #fde047 !important; }
@@ -971,11 +973,44 @@ html body.is-admin-route .text-blue-200 { color: #bfdbfe !important; }
 html body.is-admin-route .text-blue-300 { color: #93c5fd !important; }
 html body.is-admin-route .text-red-300 { color: #fca5a5 !important; }
 html body.is-admin-route .text-red-400 { color: #f87171 !important; }
-html body.is-admin-route :is(h1, h2, h3, h4):not([class*="text-slate-9"]):not([class*="text-gray-9"]):not([class*="text-black"]):not([class*="text-emerald-"]):not([class*="text-yellow-"]):not([class*="text-amber-"]):not([class*="text-blue-"]):not([class*="text-red-"]) { color: #f8fafc !important; }
-html body.is-admin-route :is(input, select, textarea, option) { background-color: #ffffff !important; color: #0f172a !important; }
+html body.is-admin-route :is(h1, h2, h3, h4):not([class*="text-slate-9"]):not([class*="text-gray-9"]):not([class*="text-black"]):not([class*="text-emerald-"]):not([class*="text-yellow-"]):not([class*="text-amber-"]):not([class*="text-blue-"]):not([class*="text-red-"]) {
+  color: #f8fafc !important;
+}
+
+/* Dark crisp inputs, dropdowns and textareas across all /admin pages */
+html body.is-admin-route input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html body.is-admin-route input[class]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html body.is-admin-route select,
+html body.is-admin-route select[class],
+html body.is-admin-route textarea,
+html body.is-admin-route textarea[class] {
+  background: #111c33 !important;
+  background-color: #111c33 !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+  caret-color: #34d399 !important;
+  color-scheme: dark !important;
+}
+html body.is-admin-route :is(input, select, textarea):focus {
+  border-color: #34d399 !important;
+  outline: none !important;
+}
+html body.is-admin-route :is(input, textarea)::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+}
+html body.is-admin-route select option {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+}
+html body.is-admin-route input::-webkit-calendar-picker-indicator {
+  filter: invert(1) !important;
+}
 html body.is-admin-route :is(button, a)[class*="bg-yellow"],
 html body.is-admin-route :is(button, a)[class*="bg-yellow"] *,
 html body.is-admin-route :is(button, a)[class*="bg-amber"],
 html body.is-admin-route :is(button, a)[class*="bg-amber"] *,
 html body.is-admin-route :is(button, a)[class*="bg-white"],
-html body.is-admin-route :is(button, a)[class*="bg-white"] * { color: #0f172a !important; }
+html body.is-admin-route :is(button, a)[class*="bg-white"] * {
+  color: #0f172a !important;
+}
