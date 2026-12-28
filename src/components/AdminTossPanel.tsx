@@ -115,6 +115,7 @@ export default function AdminTossPanel() {
         toss: tossText,
         battingTeam: battingFirst,
         bowlingTeam: bowlingFirst,
+        currentBattingTeam: battingFirst === teamB ? "B" : "A",
       });
       setMsg(`Saved: ${tossText}`);
     } catch (e) {

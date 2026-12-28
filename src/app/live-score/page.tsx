@@ -177,8 +177,28 @@ export default function PublicLiveScore() {
     const m = currentMatch;
     const s = m.liveScore || {};
     const innings = s.innings || 1;
-    const batting = m.currentBattingTeam === "B" ? m.teamB : m.teamA;
-    const bowling = m.currentBattingTeam === "B" ? m.teamA : m.teamB;
+    const tossMeta = m as Record<string, any>;
+  const teamALow = String(m.teamA || "").trim().toLowerCase();
+  const teamBLow = String(m.teamB || "").trim().toLowerCase();
+  const explicitBatLow = String(tossMeta.battingTeam || "").trim().toLowerCase();
+  const tossWinLow = String(tossMeta.tossWinner || "").trim().toLowerCase();
+  const tossDecLow = String(tossMeta.tossDecision || "").trim().toLowerCase();
+  let isTeamBBatting = m.currentBattingTeam === "B";
+  if (explicitBatLow && explicitBatLow === teamBLow) {
+    isTeamBBatting = true;
+  } else if (explicitBatLow && explicitBatLow === teamALow) {
+    isTeamBBatting = false;
+  } else if (innings === 1 && tossWinLow && tossDecLow) {
+    if (tossDecLow.includes("bowl")) {
+      if (tossWinLow === teamALow) isTeamBBatting = true;
+      else if (tossWinLow === teamBLow) isTeamBBatting = false;
+    } else if (tossDecLow.includes("bat")) {
+      if (tossWinLow === teamALow) isTeamBBatting = false;
+      else if (tossWinLow === teamBLow) isTeamBBatting = true;
+    }
+  }
+  const batting = isTeamBBatting ? m.teamB : m.teamA;
+  const bowling = isTeamBBatting ? m.teamA : m.teamB;
 
     const runs = s.runs || 0;
     const wickets = s.wickets || 0;
@@ -452,13 +472,13 @@ export default function PublicLiveScore() {
       let battingProb = 50 + (crr - rrr) * 6 - wickets * 4;
       battingProb = Math.max(8, Math.min(92, Math.round(battingProb)));
       teamAProb =
-        m.currentBattingTeam === "B" ? 100 - battingProb : battingProb;
+        isTeamBBatting ? 100 - battingProb : battingProb;
     } else if (balls > 0) {
       const crr = (runs * 6) / balls;
       let battingProb = 50 + (crr - 7) * 4 - wickets * 4;
       battingProb = Math.max(15, Math.min(85, Math.round(battingProb)));
       teamAProb =
-        m.currentBattingTeam === "B" ? 100 - battingProb : battingProb;
+        isTeamBBatting ? 100 - battingProb : battingProb;
     }
     const teamBProb = 100 - teamAProb;
 
@@ -469,7 +489,13 @@ export default function PublicLiveScore() {
       if (innings === 2 && target > 0) {
         statusLine = `${batting} need ${runsNeeded} runs in ${ballsRemaining} balls`;
       } else {
-        statusLine = `Innings ${innings}: ${batting} opted to bat`;
+        const tossW = String(tossMeta.tossWinner || "").trim();
+      const tossD = String(tossMeta.tossDecision || "").trim().toLowerCase();
+      if (innings === 1 && tossW && tossD) {
+        statusLine = `Innings 1: ${tossW} opted to ${tossD.includes("bowl") ? "bowl" : "bat"}`;
+      } else {
+        statusLine = `Innings ${innings}: ${batting} batting`;
+      }
       }
     } else if (m.status === "Upcoming") {
       statusLine = `Upcoming · ${m.matchDate || "Schedule TBA"}`;
