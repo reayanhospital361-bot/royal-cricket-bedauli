@@ -310,7 +310,8 @@ export default function MatchDetailPage() {
   }, [match, tournamentDocs]);
   const countdownText = useMemo(() => formatCountdown(matchStartTs, nowMs), [matchStartTs, nowMs]);
   const startLabelText = useMemo(() => formatStartLabel(matchStartTs, scheduleLabel), [matchStartTs, scheduleLabel]);
-  const isUpcoming = !inn1.hasData && !inn2.hasData && !match?.result && (match?.status || "upcoming").toLowerCase() !== "completed";
+  const isTimeUp = Boolean(matchStartTs && nowMs >= matchStartTs);
+  const isUpcoming = !isTimeUp && !inn1.hasData && !inn2.hasData && !match?.result && (match?.status || "upcoming").toLowerCase() !== "completed";
   const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
   const tabs: { key: TabKey; label: string }[] = [
