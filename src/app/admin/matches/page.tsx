@@ -287,6 +287,27 @@ export default function MatchManagementAdminPage() {
                   <button type="button" onClick={() => setResult(m)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-yellow-300 hover:bg-slate-700">
                     🏆 Set Result
                   </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextDate = window.prompt("Match Date (YYYY-MM-DD)", m.date || "");
+                      if (nextDate === null) return;
+                      const nextTime = window.prompt("Match Time (24h HH:MM, jaise 16:00 = 4:00 PM)", m.time || "");
+                      if (nextTime === null) return;
+                      try {
+                        await updateDoc(doc(db, "publicMatches", m.id), {
+                          date: nextDate.trim(),
+                          time: nextTime.trim(),
+                        });
+                        window.alert("Date & Time updated!");
+                      } catch (err) {
+                        window.alert("Update fail: " + (err instanceof Error ? err.message : String(err)));
+                      }
+                    }}
+                    className="rounded-lg bg-blue-900/70 px-3 py-1.5 text-xs font-bold text-blue-200 hover:bg-blue-800"
+                  >
+                    🕒 Edit Time
+                  </button>
                   <button type="button" onClick={() => removeMatch(m.id)} className="ml-auto rounded-lg bg-red-950/70 px-2.5 py-1.5 text-xs font-bold text-red-400 hover:bg-red-900">
                     Delete
                   </button>
