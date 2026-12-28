@@ -601,13 +601,7 @@ export default function MatchDetailPage() {
               </div>
             </div>
 
-            {(capA || capB) && (
-                  <div className="flex items-center justify-between border-t border-gray-200 bg-[#f8fafc] px-4 py-1.5 text-[11px] font-bold text-gray-700">
-                    <span>C: {capA || "TBA"}</span>
-                    <span>C: {capB || "TBA"}</span>
-                  </div>
-                )}
-                <div className="bg-[#f1f3f4] py-2 text-center text-sm font-bold text-gray-700">
+            <div className="bg-[#f1f3f4] py-2 text-center text-sm font-bold text-gray-700">
               Playing XI
             </div>
 
