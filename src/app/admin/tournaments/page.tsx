@@ -70,6 +70,7 @@ export default function TournamentManagementAdminPage() {
   const [teamShort, setTeamShort] = useState("");
   const [teamGroup, setTeamGroup] = useState("Group A");
   const [teamCaptain, setTeamCaptain] = useState("");
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
 
   // Add Match form
   const [mTeamA, setMTeamA] = useState("");
@@ -187,6 +188,23 @@ export default function TournamentManagementAdminPage() {
     }
   }
 
+  function startEditTeam(t: TeamItem) {
+    setEditingTeamId(t.id);
+    setTeamName(t.name || "");
+    setTeamShort(t.shortName || "");
+    setTeamGroup(t.group || "Group A");
+    setTeamCaptain(t.captain || "");
+  }
+
+  function cancelEditTeam() {
+    setEditingTeamId(null);
+    setTeamName("");
+    setTeamShort("");
+    setTeamGroup("Group A");
+    setTeamCaptain("");
+      setEditingTeamId(null);
+  }
+
   async function handleAddTeam(e: React.FormEvent) {
     e.preventDefault();
     if (!currentTournament || !teamName.trim()) return;
@@ -203,7 +221,9 @@ export default function TournamentManagementAdminPage() {
         captain: teamCaptain.trim(),
       };
       await updateDoc(doc(db, "tournaments", currentTournament.id), {
-        teams: [...tournamentTeams, newTeam],
+        teams: editingTeamId
+          ? tournamentTeams.map((t) => (t.id === editingTeamId ? { ...t, name: teamName.trim(), shortName: short, group: teamGroup, captain: teamCaptain.trim() } : t))
+          : [...tournamentTeams, newTeam],
       });
       setTeamName("");
       setTeamShort("");
@@ -454,7 +474,7 @@ export default function TournamentManagementAdminPage() {
                     disabled={saving}
                     className="rounded-xl bg-emerald-600 py-2 text-xs font-black text-white hover:bg-emerald-500"
                   >
-                    + Add Team
+                    {editingTeamId ? "Update Team" : "+ Add Team"}
                   </button>
                 </form>
 
