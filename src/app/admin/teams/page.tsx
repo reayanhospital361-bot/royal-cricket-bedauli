@@ -347,7 +347,11 @@ export default function TeamsPlayersAdminPage() {
                     <option>Left-Arm Pace</option>
                     <option>Left-Arm Spin</option>
                     <option>None</option>
-                  </select>
+              </select>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-amber-300 sm:col-span-2">
+                <input type="checkbox" checked={pIsCaptain} onChange={(e) => setPIsCaptain(e.target.checked)} className="h-4 w-4 accent-amber-400" />
+                <span>Team Captain (C) banayein</span>
+              </label>
                 </div>
               </div>
               <button type="submit" disabled={saving} className="w-full rounded-xl bg-yellow-400 py-2.5 text-xs font-black text-slate-950 hover:bg-yellow-300 disabled:opacity-50">
