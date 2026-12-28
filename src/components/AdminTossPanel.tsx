@@ -10,6 +10,7 @@ export default function AdminTossPanel() {
   const ref = useRef<HTMLDivElement>(null);
   const [matches, setMatches] = useState<AnyObj[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
+  const [dropdownTeams, setDropdownTeams] = useState<[string, string] | null>(null);
   const [winner, setWinner] = useState<string>("");
   const [decision, setDecision] = useState<"bat" | "bowl">("bat");
   const [saving, setSaving] = useState(false);
@@ -27,24 +28,37 @@ export default function AdminTossPanel() {
     return () => unsub();
   }, [selectedId]);
 
-  // Sync automatically with the match dropdown on Live Scoring page
+  // Sync automatically with the match dropdown on live scoring page
   useEffect(() => {
     const syncSelect = () => {
-      const root = ref.current?.closest("[data-rcb-ls]") || document.body;
-      const sel = root.querySelector("select");
-      if (sel && sel.value && matches.some((m) => m.id === sel.value)) {
-        setSelectedId(sel.value);
+      const selects = Array.from(document.querySelectorAll("select"));
+      const vsSelect = selects.reverse().find((el) => {
+        const txt = el.options?.[el.selectedIndex]?.text || "";
+        return /\s+vs\s+/i.test(txt);
+      });
+      if (!vsSelect) return;
+      if (vsSelect.value && matches.some((m) => m.id === vsSelect.value)) {
+        setSelectedId(vsSelect.value);
+      }
+      const label = (vsSelect.options?.[vsSelect.selectedIndex]?.text || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const parts = label.split(/\s+vs\s+/i).map((x) => x.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        setDropdownTeams([parts[0], parts[1]]);
       }
     };
     syncSelect();
-    const timer = setInterval(syncSelect, 1000);
+    const timer = setInterval(syncSelect, 800);
     return () => clearInterval(timer);
   }, [matches]);
 
-  const match = useMemo(
-    () => matches.find((m) => m.id === selectedId) || matches[0] || null,
-    [matches, selectedId]
-  );
+  const match = useMemo(() => {
+    const base = matches.find((m) => m.id === selectedId) || matches[0] || null;
+    if (!base && !dropdownTeams) return null;
+    if (dropdownTeams) {
+      return { ...(base || { id: selectedId }), teamA: dropdownTeams[0], teamB: dropdownTeams[1] };
+    }
+    return base;
+  }, [matches, selectedId, dropdownTeams]);
 
   const teamA = match?.teamA || match?.team1 || "Team A";
   const teamB = match?.teamB || match?.team2 || "Team B";
