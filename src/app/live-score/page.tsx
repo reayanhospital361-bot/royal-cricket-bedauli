@@ -99,6 +99,8 @@ function __pickOneMatch<T extends { id?: string; status?: string; result?: strin
   return (done.length > 0 ? done : arr).slice(0, 1);
 }
 
+function scT(d:any,n:number){const f=d?.firstInnings?.battingTeam||d?.firstInnings?.team,x=d?.secondInnings?.battingTeam||d?.secondInnings?.team,c=Number(d?.innings||1);return String((n===1?f||(c===2?d?.bowling:d?.batting):x||(c===2?d?.batting:d?.bowling))||"Team "+n);}
+function scS(t:string){const w=t.trim().split(/\s+/).filter(Boolean);return(w.length>1?w.map(x=>x[0]).join(""):t.slice(0,3)).toUpperCase();}
 export default function PublicLiveScore() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1020,7 +1022,7 @@ export default function PublicLiveScore() {
 
             {activeTab === "Scorecard" && (
               <div className="px-0 pb-4">
-                <div className="mb-2.5 flex flex-wrap gap-2 px-3 pt-2">
+                {(matchData?.m as any)?.result?<p className="px-3 pt-2.5 text-[13px] font-medium text-[#1b74d8]">{String((matchData?.m as any).result)}</p>:null}<div className="mb-2.5 flex flex-wrap gap-2 px-3 pt-2">
                   {[1, 2].map((num) => (
                     <button
                       key={num}
@@ -1032,12 +1034,12 @@ export default function PublicLiveScore() {
                           : "bg-gray-100 text-gray-700"
                       }`}
                     >
-                      {num === 1 ? "1st Innings" : "2nd Innings"}
+                      {`${scS(scT(matchData,num))} (${num===1?"1st":"2nd"} Inn)`}
                     </button>
                   ))}
                 </div>
 
-                <CricbuzzScorecardBar />
+                <CricbuzzScorecardBar overrideTeam={scT(matchData,scorecardInnings)} />
           <div className="mb-4 overflow-hidden border-y border-gray-200 bg-white">
                   <table className="w-full table-fixed border-collapse text-left text-xs">
                     <thead className="bg-gray-50 text-gray-500">

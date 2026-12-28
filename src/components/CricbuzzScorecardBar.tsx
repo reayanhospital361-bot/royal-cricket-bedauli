@@ -36,7 +36,7 @@ function ballsToOvers(totalBalls: number): string {
   return `${o}.${b}`;
 }
 
-export default function CricbuzzScorecardBar() {
+export default function CricbuzzScorecardBar({overrideTeam}:{overrideTeam?:string}={}) {
   const barRef = useRef<HTMLDivElement>(null);
   const [matches, setMatches] = useState<AnyObj[]>([]);
   const [activeInn, setActiveInn] = useState<1 | 2>(1);
@@ -157,7 +157,7 @@ export default function CricbuzzScorecardBar() {
 
   if (!match) return null;
 
-  const teamName =
+  const teamName = overrideTeam ||
     (activeInn === 2 ? match.teamB || match.team2 : match.teamA || match.team1) ||
     (activeInn === 2 ? "Team B" : "Team A");
 
@@ -168,7 +168,7 @@ export default function CricbuzzScorecardBar() {
       style={{ backgroundColor: "#009270", color: "#ffffff" }}
     >
       <span className="text-sm font-bold tracking-wide" style={{ color: "#ffffff" }}>
-        {teamName} {activeInn === 1 ? "1st Innings" : "2nd Innings"}
+        {overrideTeam || `${teamName} ${activeInn === 1 ? "1st Innings" : "2nd Innings"}`}
       </span>
       <span className="text-sm font-black" style={{ color: "#ffffff" }}>
         {calcScore.runs}-{calcScore.wkts} ({calcScore.overs} Ov)
