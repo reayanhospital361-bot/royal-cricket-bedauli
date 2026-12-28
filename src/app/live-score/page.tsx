@@ -1,6 +1,7 @@
 "use client";
 import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
 import CricbuzzScorecardBar from "@/components/CricbuzzScorecardBar";
+import CricbuzzSquadsView from "@/components/CricbuzzSquadsView";
 
 import ScorecardExtras from "@/components/ScorecardExtras";
 
@@ -1204,43 +1205,19 @@ export default function PublicLiveScore() {
               </div>
             )}
 
-            {activeTab === "Squads" && (
-              <div className="p-4">
-                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">
-                  Active Players in Match
-                </h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-gray-200 p-3">
-                    <p className="mb-2 border-b pb-1.5 text-xs font-bold text-[#009270]">
-                      {matchData.batting} (Batters)
-                    </p>
-                    {matchData.currentStats.battingRows.length > 0 ? (
-                      <ul className="space-y-1.5 text-xs font-medium text-gray-800">
-                        {matchData.currentStats.battingRows.map(([name]) => (
-                          <li key={name}>{name}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-xs text-gray-400">No players yet</p>
-                    )}
-                  </div>
-                  <div className="rounded-lg border border-gray-200 p-3">
-                    <p className="mb-2 border-b pb-1.5 text-xs font-bold text-[#009270]">
-                      {matchData.bowling} (Bowlers)
-                    </p>
-                    {matchData.currentStats.bowlingRows.length > 0 ? (
-                      <ul className="space-y-1.5 text-xs font-medium text-gray-800">
-                        {matchData.currentStats.bowlingRows.map(([name]) => (
-                          <li key={name}>{name}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-xs text-gray-400">No bowlers yet</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
+            {activeTab === "Squads" && (() => {
+  const mm = (matchData.m || {}) as Record<string, any>;
+  const tA = String(mm.teamA || matchData.batting || "Team A");
+  const tB = String(mm.teamB || matchData.bowling || "Team B");
+  const low = (v: unknown) => String(v || "").trim().toLowerCase();
+  const arr = (...vs: unknown[]) => vs.find((v) => Array.isArray(v) && v.length > 0) as any[] | undefined;
+  const sq = (mm.squads && typeof mm.squads === "object" ? mm.squads : {}) as Record<string, any>;
+  const br = matchData.currentStats.battingRows.map(([n]) => n);
+  const bw = matchData.currentStats.bowlingRows.map(([n]) => n);
+  const pA = arr(mm.teamAPlayers, mm.teamASquad, mm.team1Players, mm.playingXIA, mm.squadA, sq[tA], sq.teamA, sq.A) || (low(matchData.batting) === low(tA) ? br : bw);
+  const pB = arr(mm.teamBPlayers, mm.teamBSquad, mm.team2Players, mm.playingXIB, mm.squadB, sq[tB], sq.teamB, sq.B) || (low(matchData.batting) === low(tB) ? br : bw);
+  return <CricbuzzSquadsView teamAName={tA} teamBName={tB} teamAShort={mm.teamAShort || mm.shortA || undefined} teamBShort={mm.teamBShort || mm.shortB || undefined} teamALogo={mm.teamALogo || mm.logoA || undefined} teamBLogo={mm.teamBLogo || mm.logoB || undefined} teamAPlayers={pA} teamBPlayers={pB} />;
+})()}
 
             {activeTab === "Overs" && (
               <div className="divide-y divide-gray-100 px-4 py-2">
