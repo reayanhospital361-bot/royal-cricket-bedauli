@@ -316,8 +316,16 @@ export default function MatchDetailPage() {
   const inn1Squad = inn1Team === teamA ? resolvedSquadA : resolvedSquadB;
   const inn2Squad = inn2Team === teamA ? resolvedSquadA : resolvedSquadB;
 
-  const inn1 = useMemo(() => buildInningsData(allHistory, 1, inn1Squad, match?.firstInnings || (curInn === 1 ? match ?? undefined : undefined)), [allHistory, inn1Squad, match, curInn]);
-  const inn2 = useMemo(() => buildInningsData(allHistory, 2, inn2Squad, curInn === 2 ? match ?? undefined : undefined), [allHistory, inn2Squad, match, curInn]);
+  const inn1 = useMemo(() => {
+    const ls = (match as Record<string, any> | null)?.liveScore;
+    const fb = match?.firstInnings || (curInn === 1 ? (ls ? { runs: Number(ls.runs ?? 0), wickets: Number(ls.wickets ?? 0), balls: Number(ls.balls ?? 0) } : match ?? undefined) : undefined);
+    return buildInningsData(allHistory, 1, inn1Squad, fb);
+  }, [allHistory, inn1Squad, match, curInn]);
+  const inn2 = useMemo(() => {
+    const ls = (match as Record<string, any> | null)?.liveScore;
+    const fb = curInn === 2 ? (ls ? { runs: Number(ls.runs ?? 0), wickets: Number(ls.wickets ?? 0), balls: Number(ls.balls ?? 0) } : match ?? undefined) : undefined;
+    return buildInningsData(allHistory, 2, inn2Squad, fb);
+  }, [allHistory, inn2Squad, match, curInn]);
 
   const viewInn = scoreInn === 2 ? inn2 : inn1;
   const viewTeam = scoreInn === 2 ? inn2Team : inn1Team;
@@ -343,7 +351,7 @@ export default function MatchDetailPage() {
   const mLiveAny = (match as Record<string, any> | null)?.liveScore || {};
   const hasLiveScore = Number(mLiveAny.runs || 0) > 0 || Number(mLiveAny.wickets || 0) > 0 || Number(mLiveAny.balls || 0) > 0 || Number(mLiveAny.overs || 0) > 0;
   const isUpcoming = !isTimeUp && !isLiveStatus && !hasLiveScore && !inn1.hasData && !inn2.hasData && !match?.result && statusLower !== "completed";
-  const statusLine = match?.result || match?.statusText || `${(match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
+  const statusLine = match?.result || match?.statusText || `${(isLiveStatus || hasLiveScore ? "LIVE" : match?.status || "UPCOMING").toUpperCase()} · ${match?.venue || "Bedauli"}`;
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: "info", label: "Info" }, { key: "live", label: "Live" }, { key: "scorecard", label: "Scorecard" },
