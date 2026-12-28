@@ -1026,7 +1026,7 @@ export default function PublicLiveScore() {
                       key={num}
                       type="button"
                       onClick={() => setScorecardInnings(num)}
-                      className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+                      className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                         scorecardInnings === num
                           ? "bg-[#009270] text-white"
                           : "bg-gray-100 text-gray-700"
@@ -1041,33 +1041,33 @@ export default function PublicLiveScore() {
           <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">
                   Batting
                 </h3>
-                <div className="mb-5 overflow-x-auto rounded-lg border border-gray-200">
-                  <table className="w-full text-left text-xs">
+                <div className="mb-4 overflow-hidden border-y border-gray-200 bg-white">
+                  <table className="w-full table-fixed border-collapse w-full text-left text-xs">
                     <thead className="bg-gray-50 text-gray-500">
                       <tr>
-                        <th className="p-2.5">Batter</th>
-                        <th className="p-2.5 text-right">R</th>
-                        <th className="p-2.5 text-right">B</th>
-                        <th className="p-2.5 text-right">4s</th>
-                        <th className="p-2.5 text-right">6s</th>
-                        <th className="p-2.5 text-right">SR</th>
+                        <th className="w-[38%] pl-2 pr-1 text-left py-2 text-xs font-medium text-gray-600">Batter</th>
+                        <th className="w-[11%] px-1 text-right py-2 text-xs font-medium text-gray-600">R</th>
+                        <th className="w-[11%] px-1 text-right py-2 text-xs font-medium text-gray-600">B</th>
+                        <th className="w-[10%] px-1 text-right py-2 text-xs font-medium text-gray-600">4s</th>
+                        <th className="w-[10%] px-1 text-right py-2 text-xs font-medium text-gray-600">6s</th>
+                        <th className="w-[20%] pl-1 pr-2 text-right py-2 text-xs font-medium text-gray-600">SR</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {matchData.selectedScorecardStats.battingRows.length > 0 ? (
                         matchData.selectedScorecardStats.battingRows.map(([name, st]) => (
                           <tr key={name}>
-                            <td className="p-2.5">
+                            <td className="px-1 py-2 text-xs tabular-nums">
                               <span className="font-semibold text-[#1a73e8]">{name}</span>
                               <span className="block text-[11px] text-gray-500">
                                 {st.dismissal}
                               </span>
                             </td>
-                            <td className="p-2.5 text-right font-bold">{st.runs}</td>
-                            <td className="p-2.5 text-right">{st.balls}</td>
-                            <td className="p-2.5 text-right">{st.fours}</td>
-                            <td className="p-2.5 text-right">{st.sixes}</td>
-                            <td className="p-2.5 text-right">
+                            <td className="px-1 py-2 text-xs tabular-nums text-right font-bold">{st.runs}</td>
+                            <td className="px-1 py-2 text-xs tabular-nums text-right">{st.balls}</td>
+                            <td className="px-1 py-2 text-xs tabular-nums text-right">{st.fours}</td>
+                            <td className="px-1 py-2 text-xs tabular-nums text-right">{st.sixes}</td>
+                            <td className="px-1 py-2 text-xs tabular-nums text-right">
                               {st.balls ? ((st.runs * 100) / st.balls).toFixed(1) : "0.0"}
                             </td>
                           </tr>
