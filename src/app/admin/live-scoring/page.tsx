@@ -591,19 +591,6 @@ export default function LiveScoringAdminPage() {
                 <option value="Completed">✅ Completed</option>
               </select>
 
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={totalOvers}
-                onChange={(e) => {
-                  const v = Number(e.target.value) || 12;
-                  setTotalOvers(v);
-                  updateMatchMeta({ overs: v, totalOvers: v });
-                }}
-                title="Total Overs"
-                className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2 py-2 text-center text-xs font-bold text-yellow-300"
-              />
             </div>
           </div>
 
@@ -727,13 +714,6 @@ export default function LiveScoringAdminPage() {
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
-                <input
-                type="text"
-                value={striker}
-                onChange={(e) => setStriker(e.target.value)}
-                placeholder="Striker name..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm font-bold text-white"
-              />
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
@@ -751,13 +731,6 @@ export default function LiveScoringAdminPage() {
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
-                <input
-                type="text"
-                value={nonStriker}
-                onChange={(e) => setNonStriker(e.target.value)}
-                placeholder="Non-striker name..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm font-bold text-white"
-              />
             </div>
 
             <div className="rounded-xl border border-blue-500/40 bg-slate-950 p-2.5">
@@ -775,13 +748,6 @@ export default function LiveScoringAdminPage() {
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
-                <input
-                type="text"
-                value={bowler}
-                onChange={(e) => setBowler(e.target.value)}
-                placeholder="Bowler name..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm font-bold text-white"
-              />
             </div>
           </div>
         </section>
