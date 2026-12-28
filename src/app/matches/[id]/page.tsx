@@ -218,13 +218,13 @@ export default function MatchDetailPage() {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  const [teamsDocs, setTeamsDocs] = useState<Array<{ name?: string; players?: Array<string | { name?: string; role?: string }> }>>([]);
+  const [teamsDocs, setTeamsDocs] = useState<Array<{ name?: string; captain?: string; players?: Array<string | { name?: string; role?: string }> }>>([]);
   const [playerDocs, setPlayerDocs] = useState<Array<{ name?: string; teamName?: string; role?: string }>>([]);
   const [tournamentDocs, setTournamentDocs] = useState<Array<Record<string, any>>>([]);
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, "teams"), (snap) => {
-      setTeamsDocs(snap.docs.map((d) => d.data() as { name?: string; players?: Array<string | { name?: string; role?: string }> }));
+      setTeamsDocs(snap.docs.map((d) => d.data() as { name?: string; captain?: string; players?: Array<string | { name?: string; role?: string }> }));
     }, () => {});
     const u2 = onSnapshot(collection(db, "players"), (snap) => {
       setPlayerDocs(snap.docs.map((d) => d.data() as { name?: string; teamName?: string; role?: string }));
@@ -541,6 +541,9 @@ export default function MatchDetailPage() {
       {tab === "squads" && (() => {
         const sqA = resolvedSquadA;
         const sqB = resolvedSquadB;
+            const capA = teamsDocs.find((t) => (t.name || "").trim().toLowerCase() === (teamA || "").trim().toLowerCase())?.captain?.trim() || "";
+            const capB = teamsDocs.find((t) => (t.name || "").trim().toLowerCase() === (teamB || "").trim().toLowerCase())?.captain?.trim() || "";
+            const isCap = (p: string, cap: string) => Boolean(cap && p.trim().toLowerCase() === cap.toLowerCase());
         const maxRows = Math.max(sqA.length, sqB.length);
         const getInitials = (name: string) =>
           name.replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "P";
@@ -560,7 +563,13 @@ export default function MatchDetailPage() {
               </div>
             </div>
 
-            <div className="bg-[#f1f3f4] py-2 text-center text-sm font-bold text-gray-700">
+            {(capA || capB) && (
+                  <div className="flex items-center justify-between border-t border-gray-200 bg-[#f8fafc] px-4 py-1.5 text-[11px] font-bold text-gray-700">
+                    <span>C: {capA || "TBA"}</span>
+                    <span>C: {capB || "TBA"}</span>
+                  </div>
+                )}
+                <div className="bg-[#f1f3f4] py-2 text-center text-sm font-bold text-gray-700">
               Playing XI
             </div>
 
@@ -580,7 +589,7 @@ export default function MatchDetailPage() {
                               {getInitials(pA)}
                             </div>
                             <div className="min-w-0">
-                              <div className="truncate text-[13px] font-semibold text-gray-900">{pA}</div>
+                              <div className="truncate text-[13px] font-semibold text-gray-900">{pA}{isCap(pA, capA) ? " (C)" : ""}</div>
                               <div className="text-[11px] text-gray-500">{getRole(pA)}</div>
                             </div>
                           </>
@@ -591,7 +600,7 @@ export default function MatchDetailPage() {
                         {pB ? (
                           <>
                             <div className="min-w-0">
-                              <div className="truncate text-[13px] font-semibold text-gray-900">{pB}</div>
+                              <div className="truncate text-[13px] font-semibold text-gray-900">{pB}{isCap(pB, capB) ? " (C)" : ""}</div>
                               <div className="text-[11px] text-gray-500">{getRole(pB)}</div>
                             </div>
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e5e7eb] text-xs font-extrabold text-gray-800">
