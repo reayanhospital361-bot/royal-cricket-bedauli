@@ -110,6 +110,32 @@ export default function LiveScoringAdminPage() {
   const [matches, setMatches] = useState<MatchDoc[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [striker, setStriker] = useState("");
+  const [allPlayersList, setAllPlayersList] = useState<string[]>([]);
+
+  useEffect(() => {
+    const names = new Set<string>();
+    const syncNames = () => setAllPlayersList(Array.from(names).sort((a, b) => a.localeCompare(b)));
+    const u1 = onSnapshot(collection(db, "players"), (snap) => {
+      snap.docs.forEach((d) => {
+        const data = d.data() as Record<string, any>;
+        const n = String(data.name || data.playerName || data.fullName || "").trim();
+        if (n) names.add(n);
+      });
+      syncNames();
+    });
+    const u2 = onSnapshot(collection(db, "teams"), (snap) => {
+      snap.docs.forEach((d) => {
+        const data = d.data() as Record<string, any>;
+        const arr = Array.isArray(data.players) ? data.players : Array.isArray(data.squad) ? data.squad : [];
+        arr.forEach((p: any) => {
+          const n = String(typeof p === "string" ? p : p?.name || p?.playerName || "").trim();
+          if (n) names.add(n);
+        });
+      });
+      syncNames();
+    });
+    return () => { u1(); u2(); };
+  }, []);
   const [nonStriker, setNonStriker] = useState("");
   const [bowler, setBowler] = useState("");
   const [totalOvers, setTotalOvers] = useState(12);
@@ -663,7 +689,17 @@ export default function LiveScoringAdminPage() {
                 <span className="font-extrabold text-emerald-400">● STRIKER *</span>
                 <span className="font-bold text-yellow-300">{strikerStat.r} ({strikerStat.b})</span>
               </div>
-              <input
+              <select
+                  value={allPlayersList.includes(striker) ? striker : ""}
+                  onChange={(e) => { if (e.target.value) setStriker(e.target.value); }}
+                  className="mb-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
+                >
+                  <option value="">-- Auto Select Striker --</option>
+                  {allPlayersList.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+                <input
                 type="text"
                 value={striker}
                 onChange={(e) => setStriker(e.target.value)}
@@ -677,7 +713,17 @@ export default function LiveScoringAdminPage() {
                 <span className="font-bold text-slate-400">NON-STRIKER</span>
                 <span className="font-bold text-slate-300">{nonStrikerStat.r} ({nonStrikerStat.b})</span>
               </div>
-              <input
+              <select
+                  value={allPlayersList.includes(nonStriker) ? nonStriker : ""}
+                  onChange={(e) => { if (e.target.value) setNonStriker(e.target.value); }}
+                  className="mb-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
+                >
+                  <option value="">-- Auto Select Non-Striker --</option>
+                  {allPlayersList.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+                <input
                 type="text"
                 value={nonStriker}
                 onChange={(e) => setNonStriker(e.target.value)}
@@ -691,7 +737,17 @@ export default function LiveScoringAdminPage() {
                 <span className="font-extrabold text-blue-400">⚾ BOWLER</span>
                 <span className="font-bold text-blue-200">{formatOvers(bowlerStat.balls)}-{bowlerStat.r}-{bowlerStat.w}</span>
               </div>
-              <input
+              <select
+                  value={allPlayersList.includes(bowler) ? bowler : ""}
+                  onChange={(e) => { if (e.target.value) setBowler(e.target.value); }}
+                  className="mb-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
+                >
+                  <option value="">-- Auto Select Bowler --</option>
+                  {allPlayersList.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+                <input
                 type="text"
                 value={bowler}
                 onChange={(e) => setBowler(e.target.value)}
