@@ -541,8 +541,18 @@ export default function MatchDetailPage() {
       {tab === "squads" && (() => {
         const sqA = resolvedSquadA;
         const sqB = resolvedSquadB;
-            const capA = teamsDocs.find((t) => (t.name || "").trim().toLowerCase() === (teamA || "").trim().toLowerCase())?.captain?.trim() || "";
-            const capB = teamsDocs.find((t) => (t.name || "").trim().toLowerCase() === (teamB || "").trim().toLowerCase())?.captain?.trim() || "";
+            const findCap = (target: string) => {
+              const norm = (v: string) => v.toLowerCase().replace(/\bclub\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+              const nTarget = norm(target || "");
+              if (!nTarget) return "";
+              const hit = teamsDocs.find((t) => {
+                const nName = norm(t.name || "");
+                return nName === nTarget || (nName && (nName.includes(nTarget) || nTarget.includes(nName)));
+              });
+              return hit?.captain?.trim() || "";
+            };
+            const capA = findCap(teamA);
+            const capB = findCap(teamB);
             const isCap = (p: string, cap: string) => Boolean(cap && p.trim().toLowerCase() === cap.toLowerCase());
         const maxRows = Math.max(sqA.length, sqB.length);
         const getInitials = (name: string) =>
