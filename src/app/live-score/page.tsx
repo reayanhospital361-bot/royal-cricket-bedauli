@@ -213,8 +213,8 @@ export default function PublicLiveScore() {
         ? `${Math.floor(ballsRemaining / 6)}.${ballsRemaining % 6}`
         : "-";
 
-    const firstInnings = m.inningsScores?.["1"];
-    const secondInnings = m.inningsScores?.["2"];
+    const firstInnings = m.inningsScores?.["1"] || (m as any).firstInnings;
+    const secondInnings = m.inningsScores?.["2"] || (m as any).secondInnings;
 
     const target =
       innings === 2 && firstInnings ? (firstInnings.runs || 0) + 1 : 0;
@@ -414,7 +414,7 @@ export default function PublicLiveScore() {
           const bowler = ball.bowler || "Bowler";
           const batterRuns = Number(ball.batterRuns || 0);
           const extraRuns = Number(ball.extraRuns || 0);
-          const totalRuns = Number(ball.runs || 0) + extraRuns;
+          const totalRuns = typeof ball.runs === "number" ? ball.runs : Number(ball.batterRuns || 0) + extraRuns;
           const extraType = String(ball.extraType || ball.extrasType || "");
 
           let text = `${bowler} to ${batter}, ${totalRuns} run${

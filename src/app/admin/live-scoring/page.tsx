@@ -529,10 +529,7 @@ export default function LiveScoringAdminPage() {
     if (resText === null) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, "publicMatches", match.id), {
-        status: "Completed",
-        result: resText.trim(),
-      });
+      const fi=(match as any).firstInnings;const inn={...((match as any).inningsScores||{})};if(fi?.runs!==undefined)inn["1"]={...fi,battingTeam:fi.battingTeam||fi.team};inn[String(currentInnings)]={team:battingTeam,battingTeam,runs:totals.runs,wickets:totals.wickets,balls:totals.balls,overs:formatOvers(totals.balls)};await updateDoc(doc(db,"publicMatches",match.id),{status:"Completed",result:resText.trim(),inningsScores:inn,...(currentInnings===2?{secondInnings:inn["2"]}:{})} as any);
     } finally {
       setSaving(false);
     }
