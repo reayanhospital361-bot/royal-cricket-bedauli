@@ -1,4 +1,5 @@
 import PWARegister from "@/components/PWARegister";
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -102,6 +103,7 @@ export default function RootLayout({
         <SiteEnhancements />
         {children}
         <PWARegister />
+        <SpeedInsights />
         <script dangerouslySetInnerHTML={{ __html: "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__deferredInstallPrompt=e;});" }} />
       </body>
     </html>
