@@ -158,6 +158,7 @@ export default function LiveScoringAdminPage() {
   const [bowler, setBowler] = useState("");
   const [totalOvers, setTotalOvers] = useState(12);
   const [saving, setSaving] = useState(false);
+  const [viewInnings, setViewInnings] = useState<number | null>(null);
 
   const [activeExtra, setActiveExtra] = useState<(typeof EXTRA_TYPES)[number] | null>(null);
   const [wicketModalOpen, setWicketModalOpen] = useState(false);
@@ -313,6 +314,7 @@ export default function LiveScoringAdminPage() {
     nextNonStriker?: string;
   }) {
     if (!match || saving) return false;
+    if (viewInnings !== null && viewInnings !== currentInnings) { alert("Abhi View Only mode on hai. Scoring ke liye Back to Live dabayein."); return false; }
     if (totals.wickets >= 10) {
       alert("Innings all out (10 wickets) ho chuki hai.");
       return false;
@@ -422,6 +424,7 @@ export default function LiveScoringAdminPage() {
 
   async function undoLastBall() {
     if (!match || saving || history.length === 0) return;
+    if (viewInnings !== null && viewInnings !== currentInnings) { alert("Abhi View Only mode on hai. Undo ke liye Back to Live dabayein."); return; }
     const removedBall = history[history.length - 1];
     if ((removedBall.innings || 1) !== currentInnings) {
       alert("Is innings mein undo karne ke liye koi ball nahi hai.");
@@ -591,6 +594,7 @@ export default function LiveScoringAdminPage() {
       setStriker("");
       setNonStriker("");
       setBowler("");
+      setViewInnings(null);
     } finally {
       setSaving(false);
     }
@@ -720,8 +724,8 @@ export default function LiveScoringAdminPage() {
               {(() => {
                   const i1Tot = calcInningsTotals(history, 1);
                   const i2Tot = calcInningsTotals(history, 2);
-                  const fiAny = (match as any).firstInnings;
-                  const siAny = (match as any).secondInnings;
+                  const fiAny = (match as Record<string, any>).firstInnings;
+                  const siAny = (match as Record<string, any>).secondInnings;
                   const sc1 =
                     i1Tot.balls > 0 || i1Tot.runs > 0 || i1Tot.wickets > 0 || !fiAny
                       ? i1Tot
@@ -734,15 +738,24 @@ export default function LiveScoringAdminPage() {
                   const other1 = lowT(t1) === lowT(match.teamA) ? match.teamB : match.teamA;
                   const t2 = siAny?.team || siAny?.battingTeam || other1;
                   const has2 = currentInnings === 2 || i2Tot.balls > 0 || i2Tot.runs > 0 || i2Tot.wickets > 0 || Boolean(siAny);
+                  const activeInn = viewInnings === 2 && has2 ? 2 : viewInnings === 1 ? 1 : currentInnings;
                   return (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`rounded-full px-2.5 py-0.5 font-bold ${currentInnings === 1 ? "bg-blue-700 text-white" : "bg-blue-900/50 text-blue-200"}`}>
-                        1st: {t1} {sc1.runs}-{sc1.wickets} ({formatOvers(sc1.balls)})
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setViewInnings(currentInnings === 1 ? null : 1)}
+                        className={`cursor-pointer rounded-full px-2.5 py-0.5 font-bold transition ${activeInn === 1 ? "bg-blue-600 text-white ring-2 ring-white/70" : "bg-blue-900/50 text-blue-200 hover:bg-blue-800/70"}`}
+                      >
+                        1st: {t1} {sc1.runs}-{sc1.wickets} ({formatOvers(sc1.balls)}){currentInnings === 1 ? " · LIVE" : ""}
+                      </button>
                       {has2 && (
-                        <span className={`rounded-full px-2.5 py-0.5 font-bold ${currentInnings === 2 ? "bg-emerald-700 text-white" : "bg-slate-800 text-slate-200"}`}>
-                          2nd: {t2} {sc2.runs}-{sc2.wickets} ({formatOvers(sc2.balls)})
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setViewInnings(currentInnings === 2 ? null : 2)}
+                          className={`cursor-pointer rounded-full px-2.5 py-0.5 font-bold transition ${activeInn === 2 ? "bg-emerald-600 text-white ring-2 ring-white/70" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}
+                        >
+                          2nd: {t2} {sc2.runs}-{sc2.wickets} ({formatOvers(sc2.balls)}){currentInnings === 2 ? " · LIVE" : ""}
+                        </button>
                       )}
                     </div>
                   );
@@ -751,28 +764,63 @@ export default function LiveScoringAdminPage() {
           )}
         </section>
 
-        {match && (
-          <section className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 p-4 shadow-xl">
+        {match && (() => {
+        if (!match) return null;
+        const fiV = (match as Record<string, any>).firstInnings;
+        const siV = (match as Record<string, any>).secondInnings;
+        const i2T = calcInningsTotals(history, 2);
+        const has2V = currentInnings === 2 || i2T.balls > 0 || i2T.runs > 0 || i2T.wickets > 0 || Boolean(siV);
+        const shownInn = viewInnings === 2 && has2V ? 2 : viewInnings === 1 ? 1 : currentInnings;
+        const isViewOnly = shownInn !== currentInnings;
+        const iT = calcInningsTotals(history, shownInn);
+        const fbV = shownInn === 1 ? fiV : siV;
+        const shownTotals =
+          iT.balls > 0 || iT.runs > 0 || iT.wickets > 0 || !fbV
+            ? iT
+            : { runs: Number(fbV.runs || 0), wickets: Number(fbV.wickets || 0), balls: Number(fbV.balls || 0) };
+        const t1V = fiV?.team || fiV?.battingTeam || (currentInnings === 1 ? battingTeam : bowlingTeam);
+        const other1V = lowT(t1V) === lowT(match.teamA) ? match.teamB : match.teamA;
+        const shownTeam = shownInn === 1 ? t1V : (siV?.team || siV?.battingTeam || other1V);
+        const shownCrr = shownTotals.balls > 0 ? ((shownTotals.runs / shownTotals.balls) * 6).toFixed(2) : "0.00";
+        let shownOverBalls = thisOverBalls;
+        if (isViewOnly) {
+          const vBalls = history.filter((b) => (b.innings || 1) === shownInn);
+          const grp: BallRecord[][] = [[]];
+          let lc = 0;
+          for (const b of vBalls) {
+            grp[grp.length - 1].push(b);
+            if (b.legal !== false) {
+              lc += 1;
+              if (lc % 6 === 0) grp.push([]);
+            }
+          }
+          shownOverBalls = grp[grp.length - 1] || [];
+          if (shownOverBalls.length === 0 && grp.length > 1) {
+            shownOverBalls = grp[grp.length - 2] || [];
+          }
+        }
+        return (
+          <section className={`rounded-2xl border ${isViewOnly ? "border-amber-400/60" : "border-emerald-500/30"} bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 p-4 shadow-xl`}>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
-                  {battingTeam} · Batting
+                  {shownTeam} · {isViewOnly ? (shownInn === 1 ? "1st Innings (View Only)" : "2nd Innings (View Only)") : "Batting"}{isViewOnly && (<button type="button" onClick={() => setViewInnings(null)} className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold normal-case text-slate-950">Back to Live</button>)}
                 </p>
                 <div className="mt-1 flex items-baseline gap-2.5">
                   <span className="text-4xl font-black tracking-tight text-white">
-                    {totals.runs}/{totals.wickets}
+                    {shownTotals.runs}/{shownTotals.wickets}
                   </span>
                   <span className="text-lg font-bold text-slate-300">
-                    ({formatOvers(totals.balls)} / {totalOvers} ov)
+                    ({formatOvers(shownTotals.balls)} / {totalOvers} ov)
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-col items-end text-right text-xs">
                 <span className="font-bold text-slate-300">
-                  CRR: <strong className="text-yellow-300">{crr}</strong>
+                  CRR: <strong className="text-yellow-300">{shownCrr}</strong>
                 </span>
-                {currentInnings === 2 && target > 0 && (
+                {shownInn === 2 && target > 0 && (
                   <>
                     <span className="mt-0.5 font-bold text-emerald-300">
                       Target: {target} (Need {runsNeeded} in {ballsRemaining}b)
@@ -796,11 +844,11 @@ export default function LiveScoringAdminPage() {
             )}
 
             <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800 pt-3">
-              <span className="mr-1 text-[11px] font-bold uppercase text-slate-400">This Over:</span>
-              {thisOverBalls.length === 0 ? (
-                <span className="text-xs text-slate-500">Waiting for first ball...</span>
+              <span className="mr-1 text-[11px] font-bold uppercase text-slate-400">{isViewOnly ? "Last Over" : "This Over"}:</span>
+              {shownOverBalls.length === 0 ? (
+                <span className="text-xs text-slate-500">{isViewOnly ? "Is innings ka ball data nahi hai." : "Waiting for first ball..."}</span>
               ) : (
-                thisOverBalls.map((b, idx) => (
+                shownOverBalls.map((b, idx) => (
                   <span
                     key={b.id || idx}
                     className={`flex h-7 min-w-[28px] items-center justify-center rounded-full border px-1.5 text-[11px] font-black ${ballBadgeClass(b)}`}
@@ -811,7 +859,8 @@ export default function LiveScoringAdminPage() {
               )}
             </div>
           </section>
-        )}
+        );
+      })()}
 
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 shadow">
           <div className="mb-2 flex items-center justify-between">
