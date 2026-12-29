@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 type NewsDoc = {
@@ -47,7 +47,7 @@ export default function PublicNewsPage() {
   const [activeStory, setActiveStory] = useState<NewsDoc | null>(null);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "news"), (snap) => {
+    const unsub = onSnapshot(query(collection(db, "news"), where("published", "==", true)), (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }) as NewsDoc)
         .sort((a, b) => getTime(b) - getTime(a));

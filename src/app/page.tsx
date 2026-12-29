@@ -131,7 +131,7 @@ export default function Home() {
     );
 
     const stopNews = onSnapshot(
-      collection(db, "news"),
+      query(collection(db, "news"), where("published", "==", true)),
       (snapshot) => {
         const toMs = (v: unknown) => {
           if (typeof v === "number") return v;
