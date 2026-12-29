@@ -131,14 +131,30 @@ export default function Home() {
     );
 
     const stopNews = onSnapshot(
-      query(collection(db, "news"), where("published", "==", true)),
+      collection(db, "news"),
       (snapshot) => {
-        setNews(
-          snapshot.docs.map((item) => ({
+        const toMs = (v: unknown) => {
+          if (typeof v === "number") return v;
+          if (v && typeof (v as { toMillis?: () => number }).toMillis === "function") {
+            return (v as { toMillis: () => number }).toMillis();
+          }
+          if (v && typeof (v as { seconds?: number }).seconds === "number") {
+            return (v as { seconds: number }).seconds * 1000;
+          }
+          if (typeof v === "string") {
+            const t = Date.parse(v);
+            return Number.isNaN(t) ? 0 : t;
+          }
+          return 0;
+        };
+        const list = snapshot.docs
+          .map((item) => ({
             id: item.id,
             ...item.data(),
-          })) as ContentItem[]
-        );
+          }))
+          .filter((item: any) => item.published !== false)
+          .sort((a: any, b: any) => toMs(b.createdAt ?? b.updatedAt) - toMs(a.createdAt ?? a.updatedAt));
+        setNews(list as ContentItem[]);
       },
       (error) => console.error("Public news error:", error)
     );
@@ -369,9 +385,9 @@ export default function Home() {
                 <p className="p-4 text-xs text-gray-500">No latest news published yet.</p>
               ) : latestNews.map((item) => (
                 <Link key={item.id} href="/news" className="block border-b p-3 hover:bg-green-50">
-                  {item.imageUrl && <img src={item.imageUrl} alt={item.title || "Cricket news"} width={640} height={360} loading="lazy" decoding="async" className="mb-2 h-28 w-full rounded object-cover" />}
+                  {((item as any).imageUrl || (item as any).image) && <img src={(item as any).imageUrl || (item as any).image} alt={item.title || "Cricket news"} width={640} height={360} loading="lazy" decoding="async" className="mb-2 h-28 w-full rounded object-cover" />}
                   <h3 className="text-xs font-bold">{item.title || "Royal Cricket News"}</h3>
-                  <p className="mt-1 text-[10px] text-gray-500">{item.description || "Latest cricket updates."}</p>
+                  <p className="mt-1 text-[10px] text-gray-500">{String((item as any).description || (item as any).summary || (item as any).content || "").slice(0, 120) || "Latest cricket updates."}</p>
                 </Link>
               ))}
             </section>

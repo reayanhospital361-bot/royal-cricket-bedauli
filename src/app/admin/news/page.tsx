@@ -86,6 +86,8 @@ export default function AdminNewsPage() {
         author: author.trim() || "Royal Cricket Desk",
         image,
         isBreaking,
+        description: summary.trim() || content.trim().slice(0, 120),
+        imageUrl: image,
         published: true,
         createdAt: Date.now(),
       });
