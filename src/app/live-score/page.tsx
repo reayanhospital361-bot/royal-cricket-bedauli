@@ -99,7 +99,7 @@ function __pickOneMatch<T extends { id?: string; status?: string; result?: strin
   return (done.length > 0 ? done : arr).slice(0, 1);
 }
 
-function scT(d:any,n:number){const f=d?.firstInnings?.battingTeam||d?.firstInnings?.team,x=d?.secondInnings?.battingTeam||d?.secondInnings?.team,c=Number(d?.innings||1);return String((n===1?f||(c===2?d?.bowling:d?.batting):x||(c===2?d?.batting:d?.bowling))||"Team "+n);}
+function scT(d:any,n:number){const c=Number(d?.innings||1);if(c===2)return String((n===1?d?.bowling:d?.batting)||"Team "+n);const f=d?.firstInnings?.battingTeam||d?.firstInnings?.team,x=d?.secondInnings?.battingTeam||d?.secondInnings?.team;return String((n===1?f||d?.batting:x||d?.bowling)||"Team "+n);}
 function scS(t:string){const w=t.trim().split(/\s+/).filter(Boolean);return(w.length>1?w.map(x=>x[0]).join(""):t.slice(0,3)).toUpperCase();}
 export default function PublicLiveScore() {
   const [matches, setMatches] = useState<Match[]>([]);
@@ -186,19 +186,18 @@ export default function PublicLiveScore() {
   const tossWinLow = String(tossMeta.tossWinner || "").trim().toLowerCase();
   const tossDecLow = String(tossMeta.tossDecision || "").trim().toLowerCase();
   let isTeamBBatting = m.currentBattingTeam === "B";
-  if (explicitBatLow && explicitBatLow === teamBLow) {
-    isTeamBBatting = true;
-  } else if (explicitBatLow && explicitBatLow === teamALow) {
-    isTeamBBatting = false;
-  } else if (innings === 1 && tossWinLow && tossDecLow) {
-    if (tossDecLow.includes("bowl")) {
-      if (tossWinLow === teamALow) isTeamBBatting = true;
-      else if (tossWinLow === teamBLow) isTeamBBatting = false;
-    } else if (tossDecLow.includes("bat")) {
-      if (tossWinLow === teamALow) isTeamBBatting = false;
-      else if (tossWinLow === teamBLow) isTeamBBatting = true;
-    }
-  }
+  const sAny = s as Record<string, any>;
+  const fiObj = (m.inningsScores?.["1"] || tossMeta.firstInnings) as Record<string, any> | undefined;
+  const siObj = (m.inningsScores?.["2"] || tossMeta.secondInnings) as Record<string, any> | undefined;
+  const isB = (v: unknown) => { const x = String(v || "").trim().toLowerCase();
+    return x && x === teamBLow ? true : x && x === teamALow ? false : null; };
+  const twB = isB(tossWinLow);
+  const tossB = tossDecLow.includes("bowl") ? (twB !== null ? !twB : null) : (tossDecLow.includes("bat") ? twB : null);
+  const fiB = isB(fiObj?.battingTeam || fiObj?.team);
+  const picked = innings === 2
+    ? (tossB !== null ? !tossB : fiB !== null ? !fiB : (isB(siObj?.battingTeam || siObj?.team) ?? isB(sAny.battingTeam) ?? isB(explicitBatLow)))
+    : (isB(sAny.battingTeam) ?? isB(explicitBatLow) ?? tossB);
+  if (picked !== null) isTeamBBatting = picked;
   const batting = isTeamBBatting ? m.teamB : m.teamA;
   const bowling = isTeamBBatting ? m.teamA : m.teamB;
 
@@ -726,7 +725,7 @@ export default function PublicLiveScore() {
                     <div className="mt-2 flex items-baseline gap-2 text-sm text-gray-600">
                       <span className="font-bold text-gray-800">
                         {shortTeamName(
-                          matchData.firstInnings.battingTeam || matchData.bowling
+                          matchData.bowling || matchData.firstInnings.battingTeam || (matchData.firstInnings as any).team
                         )}
                       </span>
                       <span className="font-bold text-gray-900">

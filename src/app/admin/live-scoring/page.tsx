@@ -194,8 +194,9 @@ export default function LiveScoringAdminPage() {
 
   const currentInnings = match?.innings || match?.liveScore?.innings || 1;
   const battingTeam =
-    match?.battingTeam ||
     match?.liveScore?.battingTeam ||
+    match?.battingTeam ||
+    
     (currentInnings === 1 ? match?.teamA : match?.teamB) ||
     "Team A";
   const bowlingTeam =
@@ -492,7 +493,7 @@ export default function LiveScoringAdminPage() {
           balls: totals.balls,
           overs: formatOvers(totals.balls),
         },
-        liveScore: {
+                liveScore: {
           runs: 0,
           wickets: 0,
           balls: 0,
