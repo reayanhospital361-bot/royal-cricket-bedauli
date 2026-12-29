@@ -193,24 +193,34 @@ export default function LiveScoringAdminPage() {
   }, [match?.id]);
 
   const currentInnings = match?.innings || match?.liveScore?.innings || 1;
+  const lowT = (v?: string) => String(v || "").trim().toLowerCase();
   const battingTeam =
-    match?.liveScore?.battingTeam ||
     match?.battingTeam ||
-    
+    match?.liveScore?.battingTeam ||
     (currentInnings === 1 ? match?.teamA : match?.teamB) ||
     "Team A";
+  const otherTeam =
+    lowT(battingTeam) && lowT(battingTeam) === lowT(match?.teamA)
+      ? match?.teamB
+      : lowT(battingTeam) && lowT(battingTeam) === lowT(match?.teamB)
+        ? match?.teamA
+        : "";
   const bowlingTeam =
-    match?.bowlingTeam ||
-    (battingTeam === match?.teamA ? match?.teamB : match?.teamA) ||
+    otherTeam ||
+    (lowT(match?.bowlingTeam) !== lowT(battingTeam) ? match?.bowlingTeam : "") ||
     "Team B";
 
   const getPlayersForTeam = (tName: string) => {
-    const key = String(tName || "").trim().toLowerCase();
+    const key = lowT(tName);
     if (!key) return allPlayersList;
     if (teamPlayersMap[key]?.length) return teamPlayersMap[key];
-    const matchedKey = Object.keys(teamPlayersMap).find((k) => k.includes(key) || key.includes(k));
-    return matchedKey && teamPlayersMap[matchedKey]?.length ? teamPlayersMap[matchedKey] : allPlayersList;
+    const matchedKey = Object.keys(teamPlayersMap).find((k) => {
+      const kt = lowT(k);
+      return kt.length > 0 && Boolean(teamPlayersMap[k]?.length) && (kt.includes(key) || key.includes(kt));
+    });
+    return matchedKey ? teamPlayersMap[matchedKey] : allPlayersList;
   };
+
   const battingPlayersList = getPlayersForTeam(battingTeam);
   const bowlingPlayersList = getPlayersForTeam(bowlingTeam);
 
