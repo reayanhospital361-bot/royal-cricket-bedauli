@@ -1,6 +1,5 @@
 "use client";
 import { formatTournamentSchedule } from "@/lib/tournamentSchedule";
-import CricbuzzScorecardBar from "@/components/CricbuzzScorecardBar";
 import CricbuzzSquadsView from "@/components/CricbuzzSquadsView";
 
 import ScorecardExtras from "@/components/ScorecardExtras";
@@ -1040,7 +1039,7 @@ export default function PublicLiveScore() {
                   ))}
                 </div>
 
-                <CricbuzzScorecardBar overrideTeam={scT(matchData,scorecardInnings)} />
+                {(()=>{const n=scorecardInnings,d=matchData,same=Number(d.innings||1)===n,sv=n===1?d.firstInnings:d.secondInnings,useCur=same&&(!sv||String((d.m as any)?.status||"")!=="Completed");const sc:any=useCur?d:(sv||(same?d:null));return(<div className="flex items-center justify-between bg-[#009270] px-3 py-2 text-[13px] font-bold text-white"><span>{scT(d,n)}</span><span>{Number(sc?.runs??0)}-{Number(sc?.wickets??0)} ({oversText(Number(sc?.balls??0))} Ov)</span></div>);})()}
           <div className="mb-4 overflow-hidden border-y border-gray-200 bg-white">
                   <table className="w-full table-fixed border-collapse text-left text-xs">
                     <thead className="bg-gray-50 text-gray-500">
