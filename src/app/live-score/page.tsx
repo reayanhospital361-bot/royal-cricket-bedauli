@@ -284,7 +284,7 @@ export default function PublicLiveScore() {
         const bowlerName = ball.bowler || "Bowler";
         const batterRuns = Number(ball.batterRuns || 0);
         const extraRuns = Number(ball.extraRuns || 0);
-        const ballTotal = Number(ball.runs || 0) + extraRuns;
+        const ballTotal = typeof ball.runs === "number" ? ball.runs : Number(ball.batterRuns || 0) + extraRuns;
         const extraType = String(
           ball.extraType || ball.extrasType || ""
         ).toLowerCase();
