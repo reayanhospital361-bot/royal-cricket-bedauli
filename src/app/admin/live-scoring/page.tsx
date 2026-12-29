@@ -100,8 +100,8 @@ function ballBadgeClass(b: BallRecord) {
   const ex = (b.extraType || b.extrasType || "").toLowerCase();
   if (b.wicket) return "bg-red-600 text-white border-red-400";
   if (ex.includes("wide") || ex.includes("no")) return "bg-amber-500 text-slate-950 border-amber-300";
-  if ((b.batterRuns ?? b.runs) === 6) return "bg-yellow-400 text-slate-950 border-yellow-200";
-  if ((b.batterRuns ?? b.runs) === 4) return "bg-blue-600 text-white border-blue-400";
+  if ((!ex || ex.includes("no")) && (b.batterRuns ?? b.runs) === 6) return "bg-yellow-400 text-slate-950 border-yellow-200";
+  if ((!ex || ex.includes("no")) && (b.batterRuns ?? b.runs) === 4) return "bg-blue-600 text-white border-blue-400";
   if ((b.runs ?? 0) === 0) return "bg-slate-700 text-slate-200 border-slate-600";
   return "bg-emerald-600 text-white border-emerald-400";
 }
@@ -302,7 +302,19 @@ export default function LiveScoringAdminPage() {
     nextStriker?: string;
     nextNonStriker?: string;
   }) {
-    if (!match) return;
+    if (!match || saving) return false;
+    if (totals.wickets >= 10) {
+      alert("Innings all out (10 wickets) ho chuki hai.");
+      return false;
+    }
+    if (totalOvers > 0 && totals.balls >= totalOvers * 6) {
+      alert("Is innings ke overs poore ho chuke hain.");
+      return false;
+    }
+    if (currentInnings === 2 && target > 0 && totals.runs >= target) {
+      alert("Target achieve ho chuka hai. Finish Match dabayein.");
+      return false;
+    }
     const activeStriker = striker.trim() || "Batter 1";
     const activeNonStriker = nonStriker.trim() || "Batter 2";
     const activeBowler = bowler.trim() || "Bowler";
@@ -349,10 +361,22 @@ export default function LiveScoringAdminPage() {
         [updatedStriker, updatedNonStriker] = [updatedNonStriker, updatedStriker];
       }
 
-      setStriker(updatedStriker);
-      setNonStriker(updatedNonStriker);
-
+      const fi = (match as Record<string, any>).firstInnings;
+      const inn: Record<string, any> = { ...((match as Record<string, any>).inningsScores || {}) };
+      if (fi?.runs !== undefined) inn["1"] = { ...fi, battingTeam: fi.battingTeam || fi.team };
+      inn[String(currentInnings)] = {
+        team: battingTeam,
+        battingTeam,
+        runs: nextTotals.runs,
+        wickets: nextTotals.wickets,
+        balls: nextTotals.balls,
+        overs: formatOvers(nextTotals.balls),
+      };
+      const curBatSide = battingTeam.trim().toLowerCase() === String(match.teamB || "").trim().toLowerCase() ? "B" : "A";
       await updateDoc(doc(db, "publicMatches", match.id), {
+        currentBattingTeam: curBatSide,
+        inningsScores: inn,
+        ...(currentInnings === 2 ? { secondInnings: inn["2"] } : {}),
         status: "Live",
         innings: currentInnings,
         battingTeam,
@@ -373,33 +397,51 @@ export default function LiveScoringAdminPage() {
           target,
         },
       });
+      setStriker(updatedStriker);
+      setNonStriker(updatedNonStriker);
       setActiveExtra(null);
+      return true;
     } catch (err) {
       console.error(err);
       alert("Ball save nahi ho saki.");
+      return false;
     } finally {
       setSaving(false);
     }
   }
 
   async function undoLastBall() {
-    if (!match || history.length === 0) return;
+    if (!match || saving || history.length === 0) return;
+    const removedBall = history[history.length - 1];
+    if ((removedBall.innings || 1) !== currentInnings) {
+      alert("Is innings mein undo karne ke liye koi ball nahi hai.");
+      return;
+    }
     if (!confirm("Last ball undo karni hai?")) return;
     setSaving(true);
     try {
       const updatedHistory = history.slice(0, -1);
       const nextTotals = calcInningsTotals(updatedHistory, currentInnings);
-      const prevBall = updatedHistory[updatedHistory.length - 1];
-      const prevStriker = prevBall?.striker || striker;
-      const prevNonStriker = prevBall?.nonStriker || nonStriker;
-      const prevBowler = prevBall?.bowler || bowler;
-
-      setStriker(prevStriker);
-      setNonStriker(prevNonStriker);
-      setBowler(prevBowler);
-
+      const prevStriker = removedBall?.striker || striker;
+      const prevNonStriker = removedBall?.nonStriker || nonStriker;
+      const prevBowler = removedBall?.bowler || bowler;
+      const fi = (match as Record<string, any>).firstInnings;
+      const inn: Record<string, any> = { ...((match as Record<string, any>).inningsScores || {}) };
+      if (fi?.runs !== undefined) inn["1"] = { ...fi, battingTeam: fi.battingTeam || fi.team };
+      inn[String(currentInnings)] = {
+        team: battingTeam,
+        battingTeam,
+        runs: nextTotals.runs,
+        wickets: nextTotals.wickets,
+        balls: nextTotals.balls,
+        overs: formatOvers(nextTotals.balls),
+      };
+      const curBatSide = battingTeam.trim().toLowerCase() === String(match.teamB || "").trim().toLowerCase() ? "B" : "A";
       await updateDoc(doc(db, "publicMatches", match.id), {
         scoreHistory: updatedHistory,
+        currentBattingTeam: curBatSide,
+        inningsScores: inn,
+        ...(currentInnings === 2 ? { secondInnings: inn["2"] } : {}),
         liveScore: {
           runs: nextTotals.runs,
           wickets: nextTotals.wickets,
@@ -413,6 +455,9 @@ export default function LiveScoringAdminPage() {
           target,
         },
       });
+      setStriker(prevStriker);
+      setNonStriker(prevNonStriker);
+      setBowler(prevBowler);
     } catch (err) {
       console.error(err);
       alert("Undo nahi ho saka.");
@@ -448,11 +493,26 @@ export default function LiveScoringAdminPage() {
 
   async function handleWicketConfirm(e: React.FormEvent) {
     e.preventDefault();
-    const outName = outWho === "striker" ? striker || "Batter 1" : nonStriker || "Batter 2";
-    const incoming = newBatter.trim() || "New Batter";
-    const isBowlerWkt = wicketType !== "Run Out";
-
-    await recordBall({
+    const activeS = striker.trim() || "Batter 1";
+    const activeNS = nonStriker.trim() || "Batter 2";
+    const outName = outWho === "striker" ? activeS : activeNS;
+    const isAllOut = totals.wickets + 1 >= 10;
+    const incoming = isAllOut ? "" : (newBatter.trim() || "New Batter");
+    const nonBowlerWkts = [
+      "Run Out",
+      "Retired Hurt",
+      "Retired Out",
+      "Timed Out",
+      "Obstructing the Field",
+      "Handled the Ball",
+    ];
+    const isBowlerWkt = !nonBowlerWkts.includes(wicketType);
+    let nextS = outWho === "striker" ? incoming : activeS;
+    let nextNS = outWho === "nonStriker" ? incoming : activeNS;
+    if (!isAllOut && wicketType === "Run Out" && wicketRuns % 2 === 1) {
+      [nextS, nextNS] = [nextNS, nextS];
+    }
+    const ok = await recordBall({
       batterRuns: wicketType === "Run Out" ? wicketRuns : 0,
       extraRuns: 0,
       extraType: "",
@@ -462,10 +522,10 @@ export default function LiveScoringAdminPage() {
       wicketType,
       fielder: fielder.trim(),
       outBatter: outName,
-      nextStriker: outWho === "striker" ? incoming : striker,
-      nextNonStriker: outWho === "nonStriker" ? incoming : nonStriker,
+      nextStriker: nextS,
+      nextNonStriker: nextNS,
     });
-
+    if (!ok) return;
     setWicketModalOpen(false);
     setFielder("");
     setNewBatter("");
@@ -483,6 +543,18 @@ export default function LiveScoringAdminPage() {
     try {
       await updateDoc(doc(db, "publicMatches", match.id), {
         innings: 2,
+        currentBattingTeam: nextBat.trim().toLowerCase() === String(match.teamB || "").trim().toLowerCase() ? "B" : "A",
+        inningsScores: {
+          ...((match as Record<string, any>).inningsScores || {}),
+          "1": {
+            team: battingTeam,
+            battingTeam,
+            runs: totals.runs,
+            wickets: totals.wickets,
+            balls: totals.balls,
+            overs: formatOvers(totals.balls),
+          },
+        },
         battingTeam: nextBat,
         bowlingTeam: nextBowl,
         target: newTarget,
