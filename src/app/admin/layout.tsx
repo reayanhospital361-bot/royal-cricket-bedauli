@@ -78,7 +78,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     navigation.find((item) => pathname === item.href)?.label || "Admin Panel";
 
   return (
-    <div className="min-h-screen bg-[#eef2f7] text-[#172b4d]">
+    <div id="rcb-admin-shell" className="min-h-screen bg-[#eef2f7] text-[#172b4d]">
+      <style id="rcb-sidebar-fix-style" dangerouslySetInnerHTML={{ __html: "html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"], html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"] span[data-rcb-lbl=\"0\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"] span[data-rcb-lbl=\"0\"] {   color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; opacity: 1 !important; visibility: visible !important; } html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"], html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"] span[data-rcb-lbl=\"1\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"] span[data-rcb-lbl=\"1\"] {   color: #102448 !important; -webkit-text-fill-color: #102448 !important; opacity: 1 !important; visibility: visible !important; }" }} />
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[255px] flex-col bg-gradient-to-b from-[#061538] to-[#0d2b6b] text-white shadow-xl lg:flex">
         <Link
           href="/admin/dashboard"
@@ -97,7 +98,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           Main Navigation
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5" data-rcb-sidebar="1">
           {navigation.map((item) => {
             const active =
               pathname === item.href ||
@@ -106,7 +107,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
             return (
               <Link
-                key={item.href}
+                key={item.href} style={{ color: active ? "#102448" : "#ffffff" }} data-rcb-active={active ? "1" : "0"}
                 href={item.href}
                 className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition ${
                   active
@@ -115,7 +116,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 }`}
               >
                 <span className="w-6 text-center text-lg">{item.icon}</span>
-                {item.label}
+                <span data-rcb-lbl={active ? "1" : "0"} style={{ color: active ? "#102448" : "#ffffff", opacity: 1 }}>{item.label}</span>
                 {active && <span className="ml-auto">›</span>}
               </Link>
             );
@@ -188,12 +189,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 ×
               </button>
             </div>
-            <nav className="space-y-1 overflow-y-auto p-4">
+            <nav className="space-y-1 overflow-y-auto p-4" data-rcb-sidebar="1">
               {navigation.map((item) => {
                 const active = pathname === item.href;
                 return (
                   <Link
-                    key={item.href}
+                    key={item.href} style={{ color: active ? "#102448" : "#ffffff" }} data-rcb-active={active ? "1" : "0"}
                     href={item.href}
                     className={`flex items-center gap-4 rounded-xl px-4 py-3 font-bold ${
                       active
@@ -202,7 +203,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     }`}
                   >
                     <span className="text-xl">{item.icon}</span>
-                    {item.label}
+                    <span data-rcb-lbl={active ? "1" : "0"} style={{ color: active ? "#102448" : "#ffffff", opacity: 1 }}>{item.label}</span>
                   </Link>
                 );
               })}
