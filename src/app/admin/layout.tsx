@@ -79,6 +79,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div id="rcb-admin-shell" className="min-h-screen bg-[#eef2f7] text-[#172b4d]">
+      <style id="rcb-dashboard-fix-style" dangerouslySetInnerHTML={{ __html: "html body #rcb-admin-shell main[data-rcb-path^=\"/admin/dashboard\"] :is(h1,h2,h3,h4),html body.is-admin-route #rcb-admin-shell main[data-rcb-path^=\"/admin/dashboard\"] :is(h1,h2,h3,h4),html body #rcb-admin-shell main .bg-white :is(h1,h2,h3,h4),html body.is-admin-route #rcb-admin-shell main .bg-white :is(h1,h2,h3,h4),html body.is-admin-route #rcb-admin-shell main[data-rcb-path^=\"/admin/dashboard\"] :is(.text-white,.text-slate-100):not(button){color:#102448!important;-webkit-text-fill-color:#102448!important;opacity:1!important;}html body #rcb-admin-shell main :is(.bg-slate-900,.bg-slate-800,.bg-blue-600,.bg-blue-700,.bg-emerald-600,.bg-red-600,[class*=\"bg-[#0\"],[class*=\"bg-[#1\"]) :is(h1,h2,h3,h4,p,span,.text-white),html body.is-admin-route #rcb-admin-shell main :is(.bg-slate-900,.bg-slate-800,.bg-blue-600,.bg-blue-700,.bg-emerald-600,.bg-red-600,[class*=\"bg-[#0\"],[class*=\"bg-[#1\"]) :is(h1,h2,h3,h4,p,span,.text-white){color:#fff!important;-webkit-text-fill-color:#fff!important;}" }} />
       <style id="rcb-sidebar-fix-style" dangerouslySetInnerHTML={{ __html: "html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"], html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"] span[data-rcb-lbl=\"0\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"0\"] span[data-rcb-lbl=\"0\"] {   color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; opacity: 1 !important; visibility: visible !important; } html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"], html body #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"] span[data-rcb-lbl=\"1\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"], html body.is-admin-route #rcb-admin-shell nav[data-rcb-sidebar=\"1\"] a[data-rcb-active=\"1\"] span[data-rcb-lbl=\"1\"] {   color: #102448 !important; -webkit-text-fill-color: #102448 !important; opacity: 1 !important; visibility: visible !important; }" }} />
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[255px] flex-col bg-gradient-to-b from-[#061538] to-[#0d2b6b] text-white shadow-xl lg:flex">
         <Link
@@ -220,7 +221,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main className="admin-content mx-auto min-h-[calc(100vh-66px)] max-w-[1440px] px-3 py-5 pb-24 sm:px-6 sm:py-7 lg:px-8 lg:pb-8">
+        <main data-rcb-path={pathname} className="admin-content mx-auto min-h-[calc(100vh-66px)] max-w-[1440px] px-3 py-5 pb-24 sm:px-6 sm:py-7 lg:px-8 lg:pb-8">
           {children}
         </main>
 
