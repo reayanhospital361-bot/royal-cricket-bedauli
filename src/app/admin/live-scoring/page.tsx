@@ -677,29 +677,76 @@ export default function LiveScoringAdminPage() {
           {match && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
               <div className="flex items-center gap-1.5">
-                <span className="text-slate-400">Batting:</span>
-                <button
-                  type="button"
-                  onClick={() => updateMatchMeta({ battingTeam: match.teamA, bowlingTeam: match.teamB })}
-                  className={`rounded-lg px-2.5 py-1 font-bold ${
-                    battingTeam === match.teamA ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"
-                  }`}
-                >
-                  {match.teamA}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateMatchMeta({ battingTeam: match.teamB, bowlingTeam: match.teamA })}
-                  className={`rounded-lg px-2.5 py-1 font-bold ${
-                    battingTeam === match.teamB ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"
-                  }`}
-                >
-                  {match.teamB}
-                </button>
+                {(() => {
+                  const curHasBalls = history.some((b) => (b.innings || 1) === currentInnings);
+                  const setBatTeam = (nextBat: string, nextBowl: string, side: "A" | "B") => {
+                    if (lowT(battingTeam) === lowT(nextBat)) return;
+                    if (
+                      curHasBalls &&
+                      !confirm(
+                        `Is Innings ${currentInnings} mein pehle se balls save hain. Sirf score dekhne ke liye team label na badlein — dono innings ke scores side wale pill mein dikhte hain. Phir bhi Batting team "${nextBat}" karni hai?`
+                      )
+                    ) {
+                      return;
+                    }
+                    updateMatchMeta({
+                      battingTeam: nextBat,
+                      bowlingTeam: nextBowl,
+                      currentBattingTeam: side,
+                      ...(match.liveScore ? { liveScore: { ...match.liveScore, battingTeam: nextBat } } : {}),
+                    } as any);
+                  };
+                  return (
+                    <>
+                      <span className="text-slate-400">Batting:</span>
+                      <button
+                        type="button"
+                        onClick={() => setBatTeam(match.teamA, match.teamB, "A")}
+                        className={`rounded-lg px-2.5 py-1 font-bold ${lowT(battingTeam) === lowT(match.teamA) ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}
+                      >
+                        {match.teamA}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBatTeam(match.teamB, match.teamA, "B")}
+                        className={`rounded-lg px-2.5 py-1 font-bold ${lowT(battingTeam) === lowT(match.teamB) ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}
+                      >
+                        {match.teamB}
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
-              <span className="rounded-full bg-blue-900/60 px-2.5 py-0.5 font-bold text-blue-200">
-                Innings {currentInnings}
-              </span>
+              {(() => {
+                  const i1Tot = calcInningsTotals(history, 1);
+                  const i2Tot = calcInningsTotals(history, 2);
+                  const fiAny = (match as any).firstInnings;
+                  const siAny = (match as any).secondInnings;
+                  const sc1 =
+                    i1Tot.balls > 0 || i1Tot.runs > 0 || i1Tot.wickets > 0 || !fiAny
+                      ? i1Tot
+                      : { runs: Number(fiAny.runs || 0), wickets: Number(fiAny.wickets || 0), balls: Number(fiAny.balls || 0) };
+                  const sc2 =
+                    i2Tot.balls > 0 || i2Tot.runs > 0 || i2Tot.wickets > 0 || !siAny
+                      ? i2Tot
+                      : { runs: Number(siAny.runs || 0), wickets: Number(siAny.wickets || 0), balls: Number(siAny.balls || 0) };
+                  const t1 = fiAny?.team || fiAny?.battingTeam || (currentInnings === 1 ? battingTeam : bowlingTeam);
+                  const other1 = lowT(t1) === lowT(match.teamA) ? match.teamB : match.teamA;
+                  const t2 = siAny?.team || siAny?.battingTeam || other1;
+                  const has2 = currentInnings === 2 || i2Tot.balls > 0 || i2Tot.runs > 0 || i2Tot.wickets > 0 || Boolean(siAny);
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`rounded-full px-2.5 py-0.5 font-bold ${currentInnings === 1 ? "bg-blue-700 text-white" : "bg-blue-900/50 text-blue-200"}`}>
+                        1st: {t1} {sc1.runs}-{sc1.wickets} ({formatOvers(sc1.balls)})
+                      </span>
+                      {has2 && (
+                        <span className={`rounded-full px-2.5 py-0.5 font-bold ${currentInnings === 2 ? "bg-emerald-700 text-white" : "bg-slate-800 text-slate-200"}`}>
+                          2nd: {t2} {sc2.runs}-{sc2.wickets} ({formatOvers(sc2.balls)})
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
             </div>
           )}
         </section>
