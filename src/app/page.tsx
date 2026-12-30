@@ -384,11 +384,27 @@ export default function Home() {
               {latestNews.length === 0 ? (
                 <p className="p-4 text-xs text-gray-500">No latest news published yet.</p>
               ) : latestNews.map((item) => (
-                <Link key={item.id} href="/news" className="block border-b p-3 hover:bg-green-50">
+                <div key={item.id} className="border-b p-3 hover:bg-gray-50">
+  <Link href="/news" className="block">
                   {((item as any).imageUrl || (item as any).image) && <img src={(item as any).imageUrl || (item as any).image} alt={item.title || "Cricket news"} width={640} height={360} loading="lazy" decoding="async" className="mb-2 h-28 w-full rounded object-cover" />}
                   <h3 className="text-xs font-bold">{item.title || "Royal Cricket News"}</h3>
                   <p className="mt-1 text-[10px] text-gray-500">{String((item as any).description || (item as any).summary || (item as any).content || "").slice(0, 120) || "Latest cricket updates."}</p>
                 </Link>
+  <div className="mt-2 flex items-center justify-end">
+    <button type="button" data-rcb-news-share="1" onClick={() => {
+      const u = window.location.origin + "/news";
+      const t = item.title || "Royal Cricket News";
+      const d = String((item as any).description || (item as any).summary || (item as any).content || "").slice(0, 120);
+      const txt = t + (d ? " - " + d : "");
+      if (typeof navigator.share === "function") { navigator.share({ title: t, text: txt, url: u }).catch(() => {}); }
+      else if (navigator.clipboard) { navigator.clipboard.writeText(txt + "\n" + u).then(() => alert("News link copy ho gaya!")).catch(() => {}); }
+      else { window.open("https://wa.me/?text=" + encodeURIComponent(txt + "\n" + u), "_blank"); }
+    }} className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#009270] hover:bg-emerald-100">
+      <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+      Share
+    </button>
+  </div>
+</div>
               ))}
             </section>
 
