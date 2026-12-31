@@ -25,67 +25,84 @@ function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
   c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r); c.quadraticCurveTo(x,y,x+r,y); c.closePath();
 }
 function trophy(c: CanvasRenderingContext2D, x: number, y: number, a: string, b: string) {
-  c.save(); const g = c.createLinearGradient(x-45,y-45,x+45,y+50);
-  g.addColorStop(0,"#fffbeb"); g.addColorStop(0.4,a); g.addColorStop(1,b);
-  c.strokeStyle = a; c.lineWidth = 7;
-  c.beginPath(); c.arc(x-36,y-18,20,1.57,4.71); c.stroke();
-  c.beginPath(); c.arc(x+36,y-18,20,-1.57,1.57); c.stroke();
-  c.fillStyle = g; c.beginPath(); c.moveTo(x-38,y-42); c.lineTo(x+38,y-42);
-  c.quadraticCurveTo(x+34,y+10,x,y+16); c.quadraticCurveTo(x-34,y+10,x-38,y-42); c.fill();
-  c.fillRect(x-10,y+14,20,24); rr(c,x-32,y+36,64,14,6); c.fill(); c.restore();
+  c.save(); const g = c.createLinearGradient(x-50,y-56,x+50,y+60);
+  g.addColorStop(0,"#fffbeb"); g.addColorStop(0.45,a); g.addColorStop(1,b);
+  c.strokeStyle = a; c.lineWidth = 8;
+  c.beginPath(); c.arc(x-42,y-20,22,1.57,4.71); c.stroke();
+  c.beginPath(); c.arc(x+42,y-20,22,-1.57,1.57); c.stroke();
+  c.fillStyle = g; c.beginPath(); c.moveTo(x-44,y-52); c.lineTo(x+44,y-52);
+  c.quadraticCurveTo(x+38,y+12,x,y+22); c.quadraticCurveTo(x-38,y+12,x-44,y-52); c.fill();
+  c.fillRect(x-12,y+18,24,28); rr(c,x-36,y+44,72,16,6); c.fill(); c.restore();
+}
+function bat(c: CanvasRenderingContext2D, x: number, y: number, a: number) {
+  c.save(); c.translate(x,y); c.rotate(a); c.fillStyle = "#1e293b"; rr(c,-7,-120,14,48,5); c.fill();
+  const g = c.createLinearGradient(-20,-72,20,72); g.addColorStop(0,"#fef3c7"); g.addColorStop(1,"#b45309");
+  c.fillStyle = g; rr(c,-20,-72,40,144,10); c.fill(); c.strokeStyle = "#78350f"; c.lineWidth = 3; c.stroke();
+  c.beginPath(); c.moveTo(0,-70); c.lineTo(0,70); c.stroke(); c.restore();
+}
+function ball(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  c.save(); const g = c.createRadialGradient(x-r/3,y-r/3,r/9,x,y,r);
+  g.addColorStop(0,"#ff8585"); g.addColorStop(0.45,"#dc2626"); g.addColorStop(1,"#650d0d");
+  c.fillStyle = g; c.beginPath(); c.arc(x,y,r,0,6.28); c.fill();
+  c.strokeStyle = "#fff"; c.lineWidth = 3; c.setLineDash([5,4]);
+  c.beginPath(); c.arc(x-r*0.3,y,r*0.9,-0.85,0.85); c.stroke(); c.setLineDash([]); c.restore();
+}
+function stumps(c: CanvasRenderingContext2D, x: number, y: number) {
+  c.save(); [-26,0,26].forEach(d => { c.fillStyle = "#f59e0b"; rr(c,x+d-5,y-64,10,128,4); c.fill(); });
+  c.fillStyle = "#fef08a"; rr(c,x-30,y-70,28,7,3); c.fill(); rr(c,x+2,y-70,28,7,3); c.fill(); c.restore();
 }
 function drawPoster(cv: HTMLCanvasElement, t: Tpl, f: F, logo: HTMLImageElement | null, sc = 1) {
   const c = cv.getContext("2d"); if (!c) return;
   const [b1,b2,b3,ac,ac2,sb,bt] = t.c, W = 1080, H = 1350;
-  cv.width = Math.round(W*sc); cv.height = Math.round(H*sc);
-  c.save(); c.scale(sc, sc);
-  const bg = c.createLinearGradient(0,0,W,H);
-  bg.addColorStop(0,b1); bg.addColorStop(0.5,b2); bg.addColorStop(1,b3);
+  cv.width = Math.round(W*sc); cv.height = Math.round(H*sc); c.save(); c.scale(sc,sc);
+  const bg = c.createLinearGradient(0,0,0,H); bg.addColorStop(0,b1); bg.addColorStop(0.45,b2); bg.addColorStop(1,b3);
   c.fillStyle = bg; c.fillRect(0,0,W,H);
-  [120,340,740,960].forEach((sx,i) => {
-    const g = c.createLinearGradient(sx,0,W/2,660);
-    g.addColorStop(0,"rgba(255,255,255,0.22)"); g.addColorStop(1,"rgba(255,255,255,0)");
-    c.fillStyle = g; c.beginPath(); c.moveTo(sx-25,0); c.lineTo(sx+25,0);
-    c.lineTo(W/2+(i-1.5)*220+130,680); c.lineTo(W/2+(i-1.5)*220-130,680); c.closePath(); c.fill();
+  [[110,115],[970,115]].forEach(([tx,ty]) => {
+    c.fillStyle = "#1e293b"; c.fillRect(tx-8,ty,16,370); c.fillStyle = "#fff"; rr(c,tx-44,ty-22,88,34,8); c.fill();
+    const lg = c.createLinearGradient(tx,ty,W/2,640); lg.addColorStop(0,"rgba(255,255,255,0.34)"); lg.addColorStop(1,"rgba(255,255,255,0)");
+    c.fillStyle = lg; c.beginPath(); c.moveTo(tx-34,ty+10); c.lineTo(tx+34,ty+10); c.lineTo(W/2+260,650); c.lineTo(W/2-260,650); c.closePath(); c.fill();
   });
-  c.fillStyle = t.fx === "s" ? "#ffffff" : ac;
-  for (let i=0; i<28; i++) { c.globalAlpha = 0.2+(i%4)*0.18; c.beginPath(); c.arc((i*173)%980+50,(i*119)%520+40,3+(i%5),0,6.28); c.fill(); }
+  c.fillStyle = "rgba(2,6,23,0.7)"; c.beginPath(); c.ellipse(W/2,575,650,140,0,3.14,0); c.fill();
+  const fg = c.createLinearGradient(0,515,0,H); fg.addColorStop(0,"#16a34a"); fg.addColorStop(0.35,"#14532d"); fg.addColorStop(1,"#052e16");
+  c.fillStyle = fg; c.beginPath(); c.ellipse(W/2,760,680,255,0,0,6.28); c.fill(); c.fillRect(0,720,W,H-720);
+  c.fillStyle = "#d6b37c"; c.beginPath(); c.moveTo(W/2-52,535); c.lineTo(W/2+52,535); c.lineTo(W/2+110,740); c.lineTo(W/2-110,740); c.closePath(); c.fill();
+  c.fillStyle = t.fx === "s" ? "#fff" : ac;
+  for (let i=0; i<28; i++) { c.globalAlpha = 0.25+(i%4)*0.18; c.beginPath(); c.arc((i*173)%980+50,(i*119)%450+40,3+(i%5),0,6.28); c.fill(); }
   c.globalAlpha = 1; c.strokeStyle = ac; c.lineWidth = 10; rr(c,24,24,W-48,H-48,38); c.stroke();
-  const rb = c.createLinearGradient(220,70,860,126);
-  rb.addColorStop(0,ac2); rb.addColorStop(0.5,"#fef08a"); rb.addColorStop(1,ac);
-  c.fillStyle = rb; rr(c,220,72,640,56,28); c.fill();
+  const rb = c.createLinearGradient(220,58,860,114); rb.addColorStop(0,ac2); rb.addColorStop(0.5,"#fef08a"); rb.addColorStop(1,ac);
+  c.fillStyle = rb; rr(c,220,58,640,54,27); c.fill();
   c.fillStyle = "#111827"; c.font = "900 26px sans-serif"; c.textAlign = "center";
-  c.fillText((f.org||"ROYAL CRICKET BEDAULI").toUpperCase().slice(0,32),W/2,109);
-  c.save(); c.beginPath(); c.arc(W/2,226,74,0,6.28);
-  c.fillStyle = "rgba(0,0,0,0.4)"; c.fill(); c.lineWidth = 5; c.strokeStyle = ac; c.stroke(); c.clip();
-  if (logo) c.drawImage(logo,W/2-74,152,148,148); else trophy(c,W/2,228,ac,ac2);
-  c.restore();
+  c.fillText((f.org||"ROYAL CRICKET BEDAULI").toUpperCase().slice(0,32),W/2,94);
   const ws = (f.title||"CRICKET LEAGUE").toUpperCase().split(" "); let l1 = "", l2 = "";
   for (const w of ws) { if ((l1+" "+w).trim().length<=17) l1=(l1+" "+w).trim(); else l2=(l2+" "+w).trim(); }
-  c.font = "900 66px sans-serif"; c.fillStyle = "#fff"; c.fillText(l1,W/2,l2?368:396);
-  if (l2) { c.fillStyle = ac; c.fillText(l2.slice(0,22),W/2,444); }
-  c.fillStyle = "rgba(0,0,0,0.42)"; rr(c,180,468,720,46,23); c.fill();
-  c.fillStyle = sb; c.font = "800 26px sans-serif"; c.fillText((f.sub||"SEASON 1").slice(0,44),W/2,500);
+  c.font = "900 66px sans-serif"; c.shadowColor = "rgba(0,0,0,0.8)"; c.shadowBlur = 14;
+  c.fillStyle = "#fff"; c.fillText(l1,W/2,l2?190:222);
+  if (l2) { c.fillStyle = ac; c.fillText(l2.slice(0,22),W/2,262); } c.shadowBlur = 0;
+  c.fillStyle = "rgba(0,0,0,0.5)"; rr(c,180,284,720,44,22); c.fill();
+  c.fillStyle = sb; c.font = "800 25px sans-serif"; c.fillText((f.sub||"SEASON 1").slice(0,44),W/2,315);
+  stumps(c,W/2-210,468); bat(c,W/2-40,462,-0.55); bat(c,W/2+40,462,0.55);
+  if (logo) { c.save(); c.beginPath(); c.arc(W/2,456,66,0,6.28); c.fillStyle="rgba(0,0,0,0.5)"; c.fill(); c.lineWidth=5; c.strokeStyle=ac; c.stroke(); c.clip(); c.drawImage(logo,W/2-66,390,132,132); c.restore(); }
+  else trophy(c,W/2,462,ac,ac2);
+  ball(c,W/2+215,488,48);
   const bx = (x: number, lb: string, v: string) => {
-    c.fillStyle = "rgba(0,0,0,0.58)"; rr(c,x,542,448,168,26); c.fill();
-    c.strokeStyle = ac; c.lineWidth = 4; c.stroke();
-    c.fillStyle = rb; rr(c,x+84,524,280,38,19); c.fill();
-    c.fillStyle = "#111827"; c.font = "900 22px sans-serif"; c.fillText(lb,x+224,550);
-    c.fillStyle = "#fff"; c.font = "900 54px sans-serif"; c.fillText(v.slice(0,13),x+224,654);
+    c.fillStyle = "rgba(0,0,0,0.68)"; rr(c,x,585,448,154,24); c.fill(); c.strokeStyle = ac; c.lineWidth = 4; c.stroke();
+    c.fillStyle = rb; rr(c,x+84,568,280,36,18); c.fill();
+    c.fillStyle = "#111827"; c.font = "900 22px sans-serif"; c.fillText(lb,x+224,594);
+    c.fillStyle = "#fff"; c.font = "900 52px sans-serif"; c.fillText(v.slice(0,13),x+224,690);
   };
   bx(74,"1ST PRIZE",f.p1||"Rs. 51,000"); bx(558,"2ND PRIZE",f.p2||"Rs. 21,000");
   [["ENTRY FEE",f.fee],["DATES",f.dates],["OVERS / BALL",f.overs],["VENUE",f.venue]].forEach((it,i) => {
-    const x = i%2===0?74:558, y = 744+Math.floor(i/2)*146;
-    c.fillStyle = "rgba(0,0,0,0.55)"; rr(c,x,y,448,122,22); c.fill();
-    c.strokeStyle = "rgba(255,255,255,0.28)"; c.lineWidth = 2; c.stroke();
-    c.fillStyle = ac; c.font = "900 22px sans-serif"; c.fillText(it[0],x+224,y+44);
-    c.fillStyle = "#fff"; c.font = "800 28px sans-serif"; c.fillText((it[1]||"-").slice(0,24),x+224,y+92);
+    const x = i%2===0?74:558, y = 768+Math.floor(i/2)*138;
+    c.fillStyle = "rgba(0,0,0,0.64)"; rr(c,x,y,448,116,20); c.fill(); c.strokeStyle = "rgba(255,255,255,0.28)"; c.lineWidth = 2; c.stroke();
+    c.fillStyle = ac; c.font = "900 21px sans-serif"; c.fillText(it[0],x+224,y+42);
+    c.fillStyle = "#fff"; c.font = "800 27px sans-serif"; c.fillText((it[1]||"-").slice(0,24),x+224,y+88);
   });
-  c.fillStyle = bt; rr(c,250,1068,580,78,39); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 3; c.stroke();
-  c.fillStyle = "#fff"; c.font = "900 32px sans-serif"; c.fillText("REGISTER NOW ->",W/2,1118);
-  c.fillStyle = sb; c.font = "800 28px sans-serif"; c.fillText("CONTACT: "+(f.phone||"98XXXXXXXX").slice(0,24),W/2,1210);
+  c.fillStyle = bt; rr(c,250,1070,580,76,38); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 3; c.stroke();
+  c.fillStyle = "#fff"; c.font = "900 32px sans-serif"; c.fillText("REGISTER NOW ->",W/2,1119);
+  c.fillStyle = sb; c.font = "800 28px sans-serif"; c.fillText("CONTACT: "+(f.phone||"98XXXXXXXX").slice(0,24),W/2,1212);
   c.restore();
 }
+
 function Thumb({ t, f, logo }: { t: Tpl; f: F; logo: HTMLImageElement | null }) {
   const r = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => { if (r.current) drawPoster(r.current, t, f, logo, 0.34); }, [t, f, logo]);
