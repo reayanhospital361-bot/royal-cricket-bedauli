@@ -1,8 +1,10 @@
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import PWARegister from "@/components/PWARegister";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SiteEnhancements from "./SiteEnhancements";
+import { Analytics } from "@vercel/analytics/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -102,8 +104,10 @@ export default function RootLayout({
         <SiteEnhancements />
         {children}
         <PWARegister />
+        <SpeedInsights />
         <script dangerouslySetInnerHTML={{ __html: "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__deferredInstallPrompt=e;});" }} />
-      </body>
+       <Analytics />
+       </body>
     </html>
   );
 }
