@@ -108,7 +108,7 @@ const cards = [
   },
   {
     icon: "🤖",
-    title: "AI Tools",
+    title: "Gemini AI",
     detail: "Manage player profiles and information.",
     href: "/admin/ai-tools",
     color: "from-teal-500 to-teal-800",

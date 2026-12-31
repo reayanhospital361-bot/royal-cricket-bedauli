@@ -1,50 +1,27 @@
 import { NextResponse } from "next/server";
-type Req = { tool?: string; lang?: string; event?: string; teamA?: string; teamB?: string; detail?: string; style?: string };
-
-function instant(r: Req) {
-  const ev = (r.event || "Royal Premier League").trim();
-  const a = (r.teamA || "Royal Cricket Bedauli").trim();
-  const b = (r.teamB || "Opponent XI").trim();
-  const d = (r.detail || "Bedauli Ground, Yashodhara • 2:00 PM").trim();
-  const ln = r.lang || "Hinglish";
-  if (r.tool === "image") {
-    const s = r.style || "Realistic 3D Sports Poster";
-    const p = `High energy sports championship match day cricket poster, ${s}, ${ev}, ${a} vs ${b}, floodlit stadium, golden trophy with laurel leaves, action batsman in blue jersey, bowler in green jersey, dramatic typography 'CRICKET TOURNAMENT', 'TEAM A VS TEAM B', date, venue: ${d}, winner prize banner, hyperrealistic, 1200x800, vibrant lighting, lens flare, 4k resolution`;
-    return `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=1200&height=800&nologo=true&seed=${Math.floor(Math.random() * 100000)}`;
-  }
-  if (r.tool === "news") {
-    if (ln === "English") return `MATCH REPORT: ${a} vs ${b} (${ev})\n\nExciting cricket action unfolded at ${d}. Both teams delivered a thrilling contest.\n\nHighlights:\n- Match: ${a} vs ${b}\n- Event: ${ev}\n- Info: ${d}\n\nFollow Royal Cricket Bedauli for live scores!`;
-    if (ln === "Hindi") return `मैच रिपोर्ट: ${a} बनाम ${b} (${ev})\n\n${d} पर खेले गए रोमांचक मुकाबले में ${a} और ${b} ने शानदार खेल दिखाया।\n\nमुख्य बातें:\n- मुकाबला: ${a} बनाम ${b}\n- टूर्नामेंट: ${ev}\n- विवरण: ${d}\n\nलाइव स्कोर के लिए रॉयल क्रिकेट बैदौली से जुड़े रहें!`;
-    return `MATCH REPORT: ${a} vs ${b} (${ev})\n\n${d} par khele gaye zabardast muqable mein ${a} aur ${b} ne kamaal ka cricket khela!\n\nHighlights:\n- Match: ${a} vs ${b}\n- Event: ${ev}\n- Info: ${d}\n\nLive score ke liye Royal Cricket Bedauli par jude rahein!`;
-  }
-  if (r.tool === "social") {
-    if (ln === "English") return `🏏 BIG MATCH ALERT! 🏆\n🔥 ${ev}\n⚔️ ${a} VS ${b}\n📍 ${d}\n\nFollow ball-by-ball live scores & share with your squad!\n#RoyalCricketBedauli`;
-    if (ln === "Hindi") return `🏏 महामुकाबला अलर्ट! 🏆\n🔥 ${ev}\n⚔️ ${a} बनाम ${b}\n📍 ${d}\n\nलाइव स्कोर देखें और दोस्तों के साथ शेयर करें!\n#RoyalCricketBedauli`;
-    return `🏏 BIG MATCH ALERT! 🏆\n🔥 ${ev}\n⚔️ ${a} VS ${b}\n📍 ${d}\n\nLive score aur ball-by-ball updates ke liye abhi judiye aur share karein!\n#RoyalCricketBedauli`;
-  }
-  if (r.tool === "poster") return `🎯 POSTER TAGLINES (${ev}):\n1. Play Bold... Win Big!\n2. Junoon Jeet Ka, Maidan Bedauli Ka!\n3. ${a} vs ${b} — Ek Maidan, Ek Champion!\n\n🖼️ HD AI POSTER PROMPT:\nUltra HD cricket tournament poster for "${ev}", ${a} vs ${b}, floodlit green stadium, golden trophy, fiery VS badge, ${d}, royal blue and gold theme, 16:9.`;
-  return ln === "English" ? `🎙️ MATCH HYPE: Welcome to ${d}! ${a} faces ${b} in ${ev}. Expect big sixes and non-stop drama!`
-    : ln === "Hindi" ? `🎙️ मैच अनाउंसमेंट: ${d} पर स्वागत है! ${ev} में आज ${a} बनाम ${b} की महाटक्कर!`
-    : `🎙️ MATCH HYPE: Swagat hai ${d} par! ${ev} mein aaj ${a} vs ${b} — taiyaar ho jaiye chauke-chhakkon ke dhamake ke liye!`;
-}
-
+type Req = { tool?: string; lang?: string; prompt?: string; event?: string; teamA?: string; teamB?: string; detail?: string; style?: string };
+type GRes = { candidates?: { content?: { parts?: { text?: string; inlineData?: { mimeType?: string; data?: string } }[] } }[]; error?: { message?: string } };
+const U = "https://generativelanguage.googleapis.com/v1beta/models";
+export async function GET() { return NextResponse.json({ ok: Boolean(process.env.GEMINI_API_KEY) }); }
 export async function POST(req: Request) {
   try {
-    const b = (await req.json()) as Req, key = process.env.GEMINI_API_KEY;
-    if (b.tool === "image") return NextResponse.json({ url: instant(b), mode: "ai" });
-    if (key) {
-      const m = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-      const p = `Cricket media manager for Royal Cricket Bedauli. Task:${b.tool || "news"}. Lang:${b.lang || "Hinglish"}. Event:${b.event || "Tournament"}. Match:${b.teamA || "Team A"} vs ${b.teamB || "Team B"}. Info:${b.detail || "Bedauli Ground"}. Write crisp ready-to-post cricket content.`;
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: p }] }] }),
-      });
-      if (r.ok) {
-        const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-        const t = j.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (t) return NextResponse.json({ text: t, mode: "gemini" });
-      }
+    const b = (await req.json()) as Req, k = process.env.GEMINI_API_KEY;
+    if (!k) return NextResponse.json({ error: "Vercel mein GEMINI_API_KEY add karein." }, { status: 400 });
+    const ev = b.event || "Royal Premier League", a = b.teamA || "Royal Cricket Bedauli", c = b.teamB || "Opponent XI", d = b.detail || "Bedauli Ground";
+    const isImg = b.tool === "image";
+    const m = isImg ? (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image") : (process.env.GEMINI_MODEL || "gemini-2.5-flash");
+    const p = isImg
+      ? (b.prompt?.trim() || `HD cricket tournament poster (${b.style || "3D Sports"}), ${ev}, ${a} VS ${c}, floodlit stadium, golden trophy, ${d}, royal blue gold theme`)
+      : b.tool === "chat" ? (b.prompt?.trim() || "Royal Cricket Bedauli ke liye match announcement likho")
+      : `Gemini AI cricket assistant for Royal Cricket Bedauli. Task:${b.tool}. Lang:${b.lang || "Hinglish"}. Event:${ev}. Match:${a} vs ${c}. Info:${d}. Extra:${b.prompt || "-"}. Write crisp ready-to-post content.`;
+    const body = isImg ? { contents: [{ parts: [{ text: p }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"] } } : { contents: [{ parts: [{ text: p }] }] };
+    const r = await fetch(`${U}/${m}:generateContent?key=${k}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = (await r.json()) as GRes, ps = j.candidates?.[0]?.content?.parts || [];
+    if (isImg) {
+      const im = ps.find((x) => x.inlineData?.data)?.inlineData;
+      return im?.data ? NextResponse.json({ url: `data:${im.mimeType || "image/png"};base64,${im.data}` }) : NextResponse.json({ error: j.error?.message || "Gemini image generate nahi hui." }, { status: 500 });
     }
-    return NextResponse.json({ text: instant(b), mode: "instant" });
-  } catch { return NextResponse.json({ text: "Could not generate. Try again.", mode: "instant" }); }
+    const text = ps.map((x) => x.text || "").join("\n").trim();
+    return r.ok && text ? NextResponse.json({ text }) : NextResponse.json({ error: j.error?.message || "Gemini response fail hua." }, { status: 500 });
+  } catch { return NextResponse.json({ error: "Server error. Dubara try karein." }, { status: 500 }); }
 }
