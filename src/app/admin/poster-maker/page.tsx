@@ -111,26 +111,18 @@ bx(445,846,610,122,46,gd);tx("Organized by :",750,888,32,nv);tx(f.org,750,944,44
 bx(1185,856,286,112,26,nv);tx(f.slg.slice(0,14),1328,904,26,W);tx(f.slg.slice(14),1328,944,26,W);
 c.fillStyle="#020617";for(let i=0;i<38;i++){c.beginPath();c.arc(i*41+12,978,18,0,6.28);c.fill();}
 c.restore();}
-const S="#rcb-pm [data-pc] *{color:#102448!important;-webkit-text-fill-color:#102448!important}"+
-"#rcb-pm [data-pd],#rcb-pm [data-pd] *{color:#fff!important;-webkit-text-fill-color:#fff!important}";
+
+const S="#rcb-pm [data-pc] *{color:#102448!important;-webkit-text-fill-color:#102448!important}#rcb-pm [data-pd],#rcb-pm [data-pd] *{color:#fff!important;-webkit-text-fill-color:#fff!important}";
 export default function AdminPosterMakerPage(){
 const[tpl,setTpl]=useState(TPLS[0]),[favs,setFavs]=useState(["royal","night","ny"]);
 const[tab,setTab]=useState<"all"|"fav">("all"),[im,setIm]=useState<Imgs>({lg:null,pL:null,pR:null});
-const[f,setF]=useState<F>({org:"Royal Cricket Bedauli",loc:"Bedauli, Kapilvastu, Nepal",
-h1:"CRICKET",h2:"TOURNAMENT",tag:"Play Bold... Win Big...",tA:"TEAM A",tB:"TEAM B",
-date:"25 Jan 2027",day:"(Monday)",time:"2:00 PM",venue:"Royal Cricket Ground, Bedauli",
-prize:"₹51,000",pSub:"+ Trophy",aw1:"Best Player Award",aw2:"Man of the Match",
-slg:"Cricket for Our Community"});
+const[f,setF]=useState<F>({org:"Royal Cricket Bedauli",loc:"Bedauli, Kapilvastu, Nepal",h1:"CRICKET",h2:"TOURNAMENT",tag:"Play Bold... Win Big...",tA:"TEAM A",tB:"TEAM B",date:"25 Jan 2027",day:"(Monday)",time:"2:00 PM",venue:"Royal Cricket Ground, Bedauli",prize:"₹51,000",pSub:"+ Trophy",aw1:"Best Player Award",aw2:"Man of the Match",slg:"Cricket for Our Community"});
 const cv=useRef<HTMLCanvasElement>(null);
 useEffect(()=>{if(cv.current)drawPoster(cv.current,tpl,f,im,1);},[tpl,f,im]);
 const fv=(id:string)=>setFavs(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id]);
-const up=(k:keyof Imgs)=>(e:React.ChangeEvent<HTMLInputElement>)=>{
-const fl=e.target.files?.[0];if(!fl)return;const i=new Image();
-i.onload=()=>setIm(p=>({...p,[k]:i}));i.src=URL.createObjectURL(fl);};
-const dl=()=>{if(!cv.current)return;const a=document.createElement("a");
-a.download="poster.png";a.href=cv.current.toDataURL();a.click();};
-const sh=()=>cv.current?.toBlob(async b=>{const n=navigator as {share?:(d:object)=>Promise<void>};
-if(b&&n.share){try{await n.share({title:f.org,files:[new File([b],"p.png",{type:"image/png"})]});return;}catch{}}dl();});
+const up=(k:keyof Imgs)=>(e:React.ChangeEvent<HTMLInputElement>)=>{const fl=e.target.files?.[0];if(!fl)return;const i=new Image();i.onload=()=>setIm(p=>({...p,[k]:i}));i.src=URL.createObjectURL(fl);};
+const dl=()=>{if(!cv.current)return;const a=document.createElement("a");a.download="poster.png";a.href=cv.current.toDataURL();a.click();};
+const sh=()=>cv.current?.toBlob(async b=>{const n=navigator as {share?:(d:object)=>Promise<void>};if(b&&n.share){try{await n.share({title:f.org,files:[new File([b],"p.png",{type:"image/png"})]});return;}catch{}}dl();});
 const ls=tab==="fav"?TPLS.filter(x=>favs.includes(x.id)):TPLS;
 const C="rounded-2xl bg-white p-4 shadow ",B="flex-1 rounded-xl py-2.5 text-sm font-black ";
 return(<div id="rcb-pm" className="mx-auto max-w-5xl space-y-4 p-4 pb-24">
