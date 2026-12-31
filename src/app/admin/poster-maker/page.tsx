@@ -1,153 +1,128 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 
-type Tpl = { id: string; name: string; tag: string; bg1: string; bg2: string; bg3: string; acc: string; card: string; txt: string; sub: string; btn: string; };
+type Fx = "b" | "f" | "s";
+type Tpl = { id: string; name: string; tag: string; fx: Fx; c: [string, string, string, string, string, string, string] };
+type F = { title: string; sub: string; p1: string; p2: string; fee: string; dates: string; overs: string; venue: string; phone: string; org: string };
+
 const TPLS: Tpl[] = [
-  { id: "royal", name: "Royal Champion", tag: "POPULAR", bg1: "#081229", bg2: "#102a5c", bg3: "#050b18", acc: "#facc15", card: "rgba(255,255,255,0.1)", txt: "#ffffff", sub: "#fde68a", btn: "#dc2626" },
-  { id: "newyear", name: "New Year Special", tag: "NEW", bg1: "#1a0b2e", bg2: "#3b1263", bg3: "#0c071c", acc: "#fbbf24", card: "rgba(251,191,36,0.14)", txt: "#ffffff", sub: "#fcd34d", btn: "#e11d48" },
-  { id: "stadium", name: "Night Stadium", tag: "NEW", bg1: "#052e23", bg2: "#0d6b52", bg3: "#031b15", acc: "#fde047", card: "rgba(255,255,255,0.11)", txt: "#ffffff", sub: "#a7f3d0", btn: "#ea580c" },
-  { id: "crimson", name: "Premier Clash", tag: "HOT", bg1: "#3b0712", bg2: "#881337", bg3: "#190308", acc: "#facc15", card: "rgba(255,255,255,0.1)", txt: "#ffffff", sub: "#fecdd3", btn: "#0d9488" },
+  { id: "xmas", name: "Christmas Special", tag: "NEW", fx: "s", c: ["#450a0a", "#064e3b", "#022c22", "#facc15", "#fde047", "#fef08a", "#dc2626"] },
+  { id: "ny", name: "New Year Special", tag: "NEW", fx: "f", c: ["#0f172a", "#312e81", "#020617", "#fbbf24", "#f59e0b", "#fde68a", "#e11d48"] },
+  { id: "royal", name: "Royal Stadium Gold", tag: "POPULAR", fx: "b", c: ["#081229", "#102a5c", "#040914", "#facc15", "#eab308", "#fde68a", "#dc2626"] },
+  { id: "night", name: "Night Floodlight T20", tag: "HOT", fx: "b", c: ["#022c22", "#0f766e", "#042f2e", "#fde047", "#34d399", "#a7f3d0", "#ea580c"] },
+  { id: "box", name: "Premier Box League", tag: "NEW", fx: "f", c: ["#3b0712", "#881337", "#190308", "#facc15", "#fb7185", "#fecdd3", "#0d9488"] },
+  { id: "desi", name: "Champion Cup Desi", tag: "PRO", fx: "b", c: ["#431407", "#9a3412", "#1c1917", "#fde047", "#fb923c", "#fed7aa", "#14877c"] },
 ];
-type FormState = { title: string; sub: string; p1: string; p2: string; fee: string; dates: string; overs: string; venue: string; phone: string; org: string; };
-const FIELDS: [keyof FormState, string][] = [["title","Tournament Name"],["sub","Season / Subtitle"],["p1","1st Prize"],["p2","2nd Prize"],["fee","Entry Fee"],["dates","Dates"],["overs","Overs / Ball"],["venue","Ground / Venue"],["phone","Contact No."],["org","Club / Organizer"]];
+const FIELDS: [keyof F, string][] = [
+  ["title", "Tournament Name"], ["sub", "Season / Subtitle"],
+  ["p1", "1st Prize"], ["p2", "2nd Prize"], ["fee", "Entry Fee"],
+  ["dates", "Dates"], ["overs", "Overs / Ball"], ["venue", "Ground / Venue"],
+  ["phone", "Contact No."], ["org", "Club / Organizer"],
+];
 function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y); c.quadraticCurveTo(x+w,y,x+w,y+r);
   c.lineTo(x+w,y+h-r); c.quadraticCurveTo(x+w,y+h,x+w-r,y+h); c.lineTo(x+r,y+h);
   c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r); c.quadraticCurveTo(x,y,x+r,y); c.closePath();
 }
-function drawPoster(cv: HTMLCanvasElement, t: Tpl, f: FormState, logo: HTMLImageElement | null) {
-  const c = cv.getContext("2d"); if (!c) return;
-  const W = 1080, H = 1350; cv.width = W; cv.height = H;
-  const g = c.createLinearGradient(0,0,W,H);
-  g.addColorStop(0,t.bg1); g.addColorStop(0.5,t.bg2); g.addColorStop(1,t.bg3);
-  c.fillStyle = g; c.fillRect(0,0,W,H);
-  const rg = c.createRadialGradient(W/2,220,40,W/2,220,620);
-  rg.addColorStop(0,"rgba(255,255,255,0.22)"); rg.addColorStop(1,"rgba(255,255,255,0)");
-  c.fillStyle = rg; c.fillRect(0,0,W,H);
-  c.strokeStyle = t.acc; c.lineWidth = 8; rr(c,28,28,W-56,H-56,36); c.stroke();
-  c.fillStyle = t.acc;
-  for (let i=0; i<24; i++) { c.globalAlpha = 0.2+(i%4)*0.15; c.beginPath(); c.arc((i*197)%940+70,(i*131)%420+70,3+(i%5),0,Math.PI*2); c.fill(); }
-  c.globalAlpha = 1;
-  c.fillStyle = t.acc; rr(c,240,74,600,56,28); c.fill();
-  c.fillStyle = "#111827"; c.font = "900 26px sans-serif"; c.textAlign = "center";
-  c.fillText((f.org || "ROYAL CRICKET BEDAULI").toUpperCase().slice(0,32), W/2, 111);
-  c.save(); c.beginPath(); c.arc(W/2,224,68,0,Math.PI*2);
-  c.fillStyle = "rgba(255,255,255,0.14)"; c.fill(); c.lineWidth = 4; c.strokeStyle = t.acc; c.stroke(); c.clip();
-  if (logo) c.drawImage(logo,W/2-68,156,136,136); else { c.font = "70px sans-serif"; c.fillText("🏆",W/2,248); }
-  c.restore();
-  c.fillStyle = t.txt; c.font = "900 64px sans-serif";
-  const ws = (f.title || "CRICKET LEAGUE").toUpperCase().split(" ");
-  let l1 = "", l2 = "";
-  for (const w of ws) { if ((l1+" "+w).trim().length <= 18) l1 = (l1+" "+w).trim(); else l2 = (l2+" "+w).trim(); }
-  c.fillText(l1,W/2,l2 ? 368 : 395);
-  if (l2) { c.fillStyle = t.acc; c.fillText(l2.slice(0,22),W/2,442); }
-  c.fillStyle = t.sub; c.font = "700 30px sans-serif";
-  c.fillText((f.sub || "SEASON 1").slice(0,44),W/2,498);
-  const pBox = (x: number, lbl: string, val: string) => {
-    c.fillStyle = t.card; rr(c,x,540,445,170,26); c.fill(); c.strokeStyle = t.acc; c.lineWidth = 3; c.stroke();
-    c.fillStyle = t.sub; c.font = "800 28px sans-serif"; c.fillText(lbl,x+222,595);
-    c.fillStyle = t.acc; c.font = "900 52px sans-serif"; c.fillText(val.slice(0,14),x+222,668);
-  };
-  pBox(76,"🥇 1ST PRIZE",f.p1 || "Rs. 51,000"); pBox(559,"🥈 2ND PRIZE",f.p2 || "Rs. 21,000");
-  [["💰 ENTRY FEE",f.fee],["📅 DATES",f.dates],["🏏 FORMAT",f.overs],["📍 VENUE",f.venue]].forEach((it,i) => {
-    const x = i%2===0 ? 76 : 559, y = 746 + Math.floor(i/2)*150;
-    c.fillStyle = "rgba(0,0,0,0.34)"; rr(c,x,y,445,126,22); c.fill();
-    c.strokeStyle = "rgba(255,255,255,0.22)"; c.lineWidth = 2; c.stroke();
-    c.fillStyle = t.acc; c.font = "800 24px sans-serif"; c.fillText(it[0],x+222,y+48);
-    c.fillStyle = t.txt; c.font = "700 28px sans-serif"; c.fillText((it[1] || "-").slice(0,25),x+222,y+96);
-  });
-  c.fillStyle = t.btn; rr(c,260,1074,560,76,38); c.fill();
-  c.fillStyle = "#ffffff"; c.font = "900 32px sans-serif"; c.fillText("REGISTER NOW  →",W/2,1123);
-  c.fillStyle = t.sub; c.font = "700 28px sans-serif"; c.fillText("📞 CONTACT: " + (f.phone || "98XXXXXXXX").slice(0,26),W/2,1212);
-  c.fillStyle = "rgba(255,255,255,0.65)"; c.font = "600 22px sans-serif"; c.fillText("Royal Cricket Bedauli • Poster Maker",W/2,1272);
+function trophy(c: CanvasRenderingContext2D, x: number, y: number, a: string, b: string) {
+  c.save(); const g = c.createLinearGradient(x-45,y-45,x+45,y+50);
+  g.addColorStop(0,"#fffbeb"); g.addColorStop(0.4,a); g.addColorStop(1,b);
+  c.strokeStyle = a; c.lineWidth = 7;
+  c.beginPath(); c.arc(x-36,y-18,20,1.57,4.71); c.stroke();
+  c.beginPath(); c.arc(x+36,y-18,20,-1.57,1.57); c.stroke();
+  c.fillStyle = g; c.beginPath(); c.moveTo(x-38,y-42); c.lineTo(x+38,y-42);
+  c.quadraticCurveTo(x+34,y+10,x,y+16); c.quadraticCurveTo(x-34,y+10,x-38,y-42); c.fill();
+  c.fillRect(x-10,y+14,20,24); rr(c,x-32,y+36,64,14,6); c.fill(); c.restore();
 }
-const FIX_CSS = "html body #rcb-admin-shell #rcb-poster-admin [data-pcard='1'] :is(h1,h2,h3,p,li,span){color:#102448!important;-webkit-text-fill-color:#102448!important;}html body #rcb-admin-shell #rcb-poster-admin [data-pdark='1'],html body #rcb-admin-shell #rcb-poster-admin [data-pdark='1'] :is(h1,h2,h3,p,span,div),html body #rcb-admin-shell #rcb-poster-admin [data-pcard='1'] [data-pdark='1'] :is(h1,h2,h3,p,span,div){color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;}";
-export default function AdminPosterMakerPage() {
-  const [tpl, setTpl] = useState<Tpl>(TPLS[0]);
-  const [logo, setLogo] = useState<HTMLImageElement | null>(null);
-  const [f, setF] = useState<FormState>({
-    title: "ROYAL PREMIER LEAGUE 2026", sub: "Bedauli Cricket Tournament • Season 1",
-    p1: "Rs. 51,000", p2: "Rs. 21,000", fee: "Rs. 2,500",
-    dates: "15 - 20 Jan 2026", overs: "10 Overs • Tennis Ball",
-    venue: "Bedauli Ground, Yashodhara", phone: "98XXXXXXXX", org: "Royal Cricket Bedauli",
+function drawPoster(cv: HTMLCanvasElement, t: Tpl, f: F, logo: HTMLImageElement | null, sc = 1) {
+  const c = cv.getContext("2d"); if (!c) return;
+  const [b1,b2,b3,ac,ac2,sb,bt] = t.c, W = 1080, H = 1350;
+  cv.width = Math.round(W*sc); cv.height = Math.round(H*sc);
+  c.save(); c.scale(sc, sc);
+  const bg = c.createLinearGradient(0,0,W,H);
+  bg.addColorStop(0,b1); bg.addColorStop(0.5,b2); bg.addColorStop(1,b3);
+  c.fillStyle = bg; c.fillRect(0,0,W,H);
+  [120,340,740,960].forEach((sx,i) => {
+    const g = c.createLinearGradient(sx,0,W/2,660);
+    g.addColorStop(0,"rgba(255,255,255,0.22)"); g.addColorStop(1,"rgba(255,255,255,0)");
+    c.fillStyle = g; c.beginPath(); c.moveTo(sx-25,0); c.lineTo(sx+25,0);
+    c.lineTo(W/2+(i-1.5)*220+130,680); c.lineTo(W/2+(i-1.5)*220-130,680); c.closePath(); c.fill();
   });
-  const cvRef = useRef<HTMLCanvasElement | null>(null);
-  const edRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => { if (cvRef.current) drawPoster(cvRef.current, tpl, f, logo); }, [tpl, f, logo]);
-  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fl = e.target.files?.[0]; if (!fl) return;
-    const img = new Image(); img.onload = () => setLogo(img); img.src = URL.createObjectURL(fl);
+  c.fillStyle = t.fx === "s" ? "#ffffff" : ac;
+  for (let i=0; i<28; i++) { c.globalAlpha = 0.2+(i%4)*0.18; c.beginPath(); c.arc((i*173)%980+50,(i*119)%520+40,3+(i%5),0,6.28); c.fill(); }
+  c.globalAlpha = 1; c.strokeStyle = ac; c.lineWidth = 10; rr(c,24,24,W-48,H-48,38); c.stroke();
+  const rb = c.createLinearGradient(220,70,860,126);
+  rb.addColorStop(0,ac2); rb.addColorStop(0.5,"#fef08a"); rb.addColorStop(1,ac);
+  c.fillStyle = rb; rr(c,220,72,640,56,28); c.fill();
+  c.fillStyle = "#111827"; c.font = "900 26px sans-serif"; c.textAlign = "center";
+  c.fillText((f.org||"ROYAL CRICKET BEDAULI").toUpperCase().slice(0,32),W/2,109);
+  c.save(); c.beginPath(); c.arc(W/2,226,74,0,6.28);
+  c.fillStyle = "rgba(0,0,0,0.4)"; c.fill(); c.lineWidth = 5; c.strokeStyle = ac; c.stroke(); c.clip();
+  if (logo) c.drawImage(logo,W/2-74,152,148,148); else trophy(c,W/2,228,ac,ac2);
+  c.restore();
+  const ws = (f.title||"CRICKET LEAGUE").toUpperCase().split(" "); let l1 = "", l2 = "";
+  for (const w of ws) { if ((l1+" "+w).trim().length<=17) l1=(l1+" "+w).trim(); else l2=(l2+" "+w).trim(); }
+  c.font = "900 66px sans-serif"; c.fillStyle = "#fff"; c.fillText(l1,W/2,l2?368:396);
+  if (l2) { c.fillStyle = ac; c.fillText(l2.slice(0,22),W/2,444); }
+  c.fillStyle = "rgba(0,0,0,0.42)"; rr(c,180,468,720,46,23); c.fill();
+  c.fillStyle = sb; c.font = "800 26px sans-serif"; c.fillText((f.sub||"SEASON 1").slice(0,44),W/2,500);
+  const bx = (x: number, lb: string, v: string) => {
+    c.fillStyle = "rgba(0,0,0,0.58)"; rr(c,x,542,448,168,26); c.fill();
+    c.strokeStyle = ac; c.lineWidth = 4; c.stroke();
+    c.fillStyle = rb; rr(c,x+84,524,280,38,19); c.fill();
+    c.fillStyle = "#111827"; c.font = "900 22px sans-serif"; c.fillText(lb,x+224,550);
+    c.fillStyle = "#fff"; c.font = "900 54px sans-serif"; c.fillText(v.slice(0,13),x+224,654);
   };
-  const dl = () => {
-    const cv = cvRef.current; if (!cv) return;
-    const a = document.createElement("a"); a.download = "cricket-tournament-poster.png";
-    a.href = cv.toDataURL("image/png"); a.click();
-  };
-  const share = () => {
-    const cv = cvRef.current; if (!cv) return;
-    cv.toBlob(async (b) => {
-      if (!b) return;
-      const fl = new File([b], "tournament-poster.png", { type: "image/png" });
-      const n = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean; share?: (d: { title: string; text: string; files: File[] }) => Promise<void> };
-      if (typeof n.share === "function" && (!n.canShare || n.canShare({ files: [fl] }))) {
-        try { await n.share({ title: f.title, text: f.title, files: [fl] }); return; } catch {}
-      }
-      dl();
-    }, "image/png");
-  };
-  return (
-    <div id="rcb-poster-admin" className="mx-auto max-w-5xl space-y-5 p-4 pb-24">
-      <style dangerouslySetInnerHTML={{ __html: FIX_CSS }} />
-      <div data-pdark="1" className="rounded-2xl bg-[#d62828] px-6 py-7 text-center shadow-md">
-        <h1 className="text-2xl font-black sm:text-3xl">Cricket tournament poster maker</h1>
-        <p className="mt-1.5 text-sm opacity-90">Create professional cricket tournament banners</p>
-      </div>
-      <div data-pcard="1" className="rounded-2xl bg-white p-5 shadow-sm">
-        <h2 className="text-center text-lg font-black">Pick your favourite banner style</h2>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {TPLS.map((it) => (
-            <button key={it.id} type="button" onClick={() => setTpl(it)} className="text-center">
-              <div data-pdark="1" style={{ background: "linear-gradient(135deg,"+it.bg1+","+it.bg2+")" }}
-                className={"relative h-40 rounded-2xl p-3 shadow " + (tpl.id === it.id ? "ring-4 ring-[#14877c]" : "opacity-90")}>
-                <span className="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black">{it.tag}</span>
-                <div className="mt-5 text-2xl">🏆</div>
-                <div className="mt-1.5 text-xs font-black uppercase">{it.name}</div>
-                <div className="mt-2 rounded bg-white/15 py-1 text-[10px] font-bold">1st • 2nd Prize</div>
-              </div>
-              <div className="mt-2 text-xs font-bold">{it.name}</div>
-            </button>
-          ))}
-        </div>
-        <div className="mt-5 text-center">
-          <button data-pdark="1" type="button" onClick={() => edRef.current?.scrollIntoView({ behavior: "smooth" })}
-            className="rounded-full bg-[#14877c] px-8 py-2.5 text-sm font-black shadow">Create Poster →</button>
-        </div>
-      </div>
-      <div ref={edRef} data-pcard="1" className="grid grid-cols-1 gap-5 rounded-2xl bg-white p-5 shadow-sm lg:grid-cols-2">
-        <div className="space-y-3">
-          <h2 className="text-lg font-black">Customize Tournament Details</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {FIELDS.map(([k, lbl]) => (
-              <label key={k} className="block">
-                <span className="text-xs font-bold">{lbl}</span>
-                <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />
-              </label>
-            ))}
-          </div>
-          <label className="block">
-            <span className="text-xs font-bold">Club / Tournament Logo (Optional)</span>
-            <input type="file" accept="image/*" onChange={onLogo} className="mt-1 block w-full text-xs" />
-          </label>
-        </div>
-        <div className="flex flex-col items-center">
-          <canvas ref={cvRef} className="w-full max-w-sm rounded-2xl border shadow-lg" />
-          <div className="mt-4 flex w-full max-w-sm gap-3">
-            <button data-pdark="1" type="button" onClick={dl} className="flex-1 rounded-xl bg-[#14877c] py-3 text-sm font-black">Download PNG</button>
-            <button data-pdark="1" type="button" onClick={share} className="flex-1 rounded-xl bg-[#102448] py-3 text-sm font-black">Share Poster</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  bx(74,"1ST PRIZE",f.p1||"Rs. 51,000"); bx(558,"2ND PRIZE",f.p2||"Rs. 21,000");
+  [["ENTRY FEE",f.fee],["DATES",f.dates],["OVERS / BALL",f.overs],["VENUE",f.venue]].forEach((it,i) => {
+    const x = i%2===0?74:558, y = 744+Math.floor(i/2)*146;
+    c.fillStyle = "rgba(0,0,0,0.55)"; rr(c,x,y,448,122,22); c.fill();
+    c.strokeStyle = "rgba(255,255,255,0.28)"; c.lineWidth = 2; c.stroke();
+    c.fillStyle = ac; c.font = "900 22px sans-serif"; c.fillText(it[0],x+224,y+44);
+    c.fillStyle = "#fff"; c.font = "800 28px sans-serif"; c.fillText((it[1]||"-").slice(0,24),x+224,y+92);
+  });
+  c.fillStyle = bt; rr(c,250,1068,580,78,39); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 3; c.stroke();
+  c.fillStyle = "#fff"; c.font = "900 32px sans-serif"; c.fillText("REGISTER NOW ->",W/2,1118);
+  c.fillStyle = sb; c.font = "800 28px sans-serif"; c.fillText("CONTACT: "+(f.phone||"98XXXXXXXX").slice(0,24),W/2,1210);
+  c.restore();
+}
+function Thumb({ t, f, logo }: { t: Tpl; f: F; logo: HTMLImageElement | null }) {
+  const r = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => { if (r.current) drawPoster(r.current, t, f, logo, 0.34); }, [t, f, logo]);
+  return <canvas ref={r} className="block w-full aspect-[4/5] rounded-xl" />;
+}
+const CSS = "html body #rcb-admin-shell #rcb-pm [data-pc='1'] :is(h1,h2,h3,p,li,span,div){color:#102448!important;-webkit-text-fill-color:#102448!important;}" +
+  "html body #rcb-admin-shell #rcb-pm [data-pt='1']{color:#14877c!important;-webkit-text-fill-color:#14877c!important;}" +
+  "html body #rcb-admin-shell #rcb-pm [data-pm='1']{color:#64748b!important;-webkit-text-fill-color:#64748b!important;}" +
+  "html body #rcb-admin-shell #rcb-pm [data-pd='1'],html body #rcb-admin-shell #rcb-pm [data-pd='1'] *{color:#fff!important;-webkit-text-fill-color:#fff!important;}";
+
+export default function AdminPosterMakerPage() {
+const [tpl,setTpl]=useState(TPLS[0]),[favs,setFavs]=useState(["xmas","ny","royal"]),[tab,setTab]=useState<"all"|"fav">("all"),[logo,setLogo]=useState<HTMLImageElement|null>(null);
+const [f,setF]=useState<F>({title:"SUNDAY PREMIER LEAGUE",sub:"Season 1",p1:"Rs. 51,000",p2:"Rs. 21,000",fee:"Rs. 2,500",dates:"15-20 Jan 2026",overs:"10 Overs",venue:"Bedauli Ground",phone:"98XXXXXXXX",org:"Royal Cricket Bedauli"});
+const cv=useRef<HTMLCanvasElement>(null),ed=useRef<HTMLDivElement>(null),rw=useRef<HTMLDivElement>(null);
+useEffect(()=>{try{const s=localStorage.getItem("rcb_fav_p");if(s)setFavs(JSON.parse(s));}catch{}},[]);
+useEffect(()=>{if(cv.current)drawPoster(cv.current,tpl,f,logo,1);},[tpl,f,logo]);
+const fv=(id:string)=>setFavs(p=>{const n=p.includes(id)?p.filter(x=>x!==id):[...p,id];try{localStorage.setItem("rcb_fav_p",JSON.stringify(n));}catch{}return n;});
+const list=tab==="fav"?TPLS.filter(x=>favs.includes(x.id)):TPLS,go=(x:number)=>rw.current?.scrollBy(x,0);
+const dl=()=>{if(!cv.current)return;const a=document.createElement("a");a.download="poster.png";a.href=cv.current.toDataURL();a.click();};
+const lg=(e:React.ChangeEvent<HTMLInputElement>)=>{const fl=e.target.files?.[0];if(!fl)return;const i=new Image();i.onload=()=>setLogo(i);i.src=URL.createObjectURL(fl);};
+const sh=()=>cv.current?.toBlob(async b=>{const n=navigator as {share?:(d:object)=>Promise<void>};if(b&&n.share){try{await n.share({title:f.title,files:[new File([b],"p.png",{type:"image/png"})]});return;}catch{}}dl();});
+const ab="h-9 w-9 shrink-0 rounded-full border font-black",bn="flex-1 rounded-xl py-3 text-sm font-black ",cd="rounded-2xl bg-white p-5 shadow-sm";
+return (
+<div id="rcb-pm" className="mx-auto max-w-5xl space-y-5 p-4 pb-24">
+<style dangerouslySetInnerHTML={{__html:CSS}}/>
+<div data-pd="1" className="rounded-2xl bg-[#d62828] p-7 text-center"><h1 className="text-2xl font-black">Cricket tournament poster maker</h1><p className="mt-1 text-sm">Create professional cricket banners for free</p></div>
+<div data-pc="1" className={cd}>
+<h2 className="text-center text-lg font-black">Browse our premium banner styles and pick your favourite</h2>
+<div className="mt-3 flex justify-center gap-2">{(["all","fav"] as const).map(k=><button key={k} onClick={()=>setTab(k)} data-pd={tab===k?"1":undefined} className={"rounded-full px-4 py-1.5 text-xs font-black "+(tab===k?(k==="all"?"bg-[#14877c]":"bg-[#d62828]"):"bg-slate-100")}>{k==="all"?"All ("+TPLS.length+")":"Favourites ❤️ ("+favs.length+")"}</button>)}</div>
+<div className="mt-4 flex items-center"><button onClick={()=>go(-220)} className={ab}>‹</button><div ref={rw} className="mx-2 flex flex-1 gap-3 overflow-x-auto p-1">{list.map(it=>{const s=tpl.id===it.id;return <div key={it.id} onClick={()=>setTpl(it)} className="w-44 shrink-0 cursor-pointer text-center"><div className={"relative overflow-hidden rounded-xl p-1 "+(s?"ring-4 ring-[#14877c]":"border")}><Thumb t={it} f={f} logo={logo}/>
+<span data-pd="1" className="absolute left-2 top-2 rounded-full bg-[#e11d48] px-2 text-[10px] font-black">{it.tag}</span><button onClick={e=>{e.stopPropagation();fv(it.id);}} className="absolute right-2 top-2 h-7 w-7 rounded-full bg-white/90 text-sm">{favs.includes(it.id)?"❤️":"🤍"}</button></div><div data-pt={s?"1":undefined} className="mt-2 text-sm font-black">{it.name}</div></div>;})}</div><button onClick={()=>go(220)} className={ab}>›</button></div>
+<div className="mt-5 text-center"><button data-pd="1" onClick={()=>ed.current?.scrollIntoView()} className="rounded-full bg-[#14877c] px-8 py-2.5 text-sm font-black">Create Poster →</button><p data-pm="1" className="mt-2 text-xs">No sign-up. No design skills needed.</p></div>
+</div>
+<div ref={ed} data-pc="1" className={"grid gap-5 lg:grid-cols-2 "+cd}>
+<div className="space-y-2"><h2 className="text-lg font-black">Customize Details</h2><div className="grid gap-2 sm:grid-cols-2">{FIELDS.map(([k,lb])=><label key={k} className="block"><span className="text-xs font-bold">{lb}</span><input value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})} className="mt-1 w-full rounded-lg border bg-white p-2 text-sm text-slate-900"/></label>)}</div><label className="block"><span className="text-xs font-bold">Logo</span><input type="file" accept="image/*" onChange={lg} className="mt-1 block w-full text-xs"/></label></div>
+<div className="flex flex-col items-center"><canvas ref={cv} className="w-full max-w-sm rounded-2xl border"/><div className="mt-3 flex w-full max-w-sm gap-3"><button data-pd="1" onClick={dl} className={bn+"bg-[#14877c]"}>Download PNG</button><button data-pd="1" onClick={sh} className={bn+"bg-[#102448]"}>Share</button></div></div>
+</div>
+</div>
+);
 }
