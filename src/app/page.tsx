@@ -408,7 +408,8 @@ export default function Home() {
               ))}
             </section>
 
-            <HomeLiveStream />
+            <Link href="/poster-maker" className="block rounded-xl bg-[#d62828] p-4 text-white shadow"><div className="text-[10px] font-black uppercase text-yellow-300">FREE TOOL</div><div className="mt-1 text-base font-black">Cricket Tournament Poster Maker</div><div className="mt-1 text-xs text-white/90">Apna HD tournament banner banayein →</div></Link>
+<HomeLiveStream />
 
             <section className="rounded-lg border bg-white p-4 shadow-sm">
               <h3 className="border-b-2 border-[#009270] pb-2 text-xs font-black text-[#183b30]">ABOUT OUR CLUB</h3>
