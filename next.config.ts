@@ -1,13 +1,6 @@
 import type { NextConfig } from "next";
-import type { NextConfig } from "next";
 import { withBotId } from "botid/next/config";
 
-const nextConfig: NextConfig = {
-  // aapki purani config settings yahan rahengi
-  };
-
-  export default withBotId(nextConfig);
-  
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
@@ -30,9 +23,9 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
           { key: "X-DNS-Prefetch-Control", value: "on" },
-          { key: "X-Permitted-Cross-Domain-Policies", value: "none" }
-        ]
-      }
+          { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+        ],
+      },
     ];
   },
 
@@ -49,4 +42,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withBotId(nextConfig);
