@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
-type Req = { tool?: string; lang?: string; event?: string; teamA?: string; teamB?: string; detail?: string };
+type Req = { tool?: string; lang?: string; event?: string; teamA?: string; teamB?: string; detail?: string; style?: string };
+
 function instant(r: Req) {
   const ev = (r.event || "Royal Premier League").trim();
   const a = (r.teamA || "Royal Cricket Bedauli").trim();
   const b = (r.teamB || "Opponent XI").trim();
   const d = (r.detail || "Bedauli Ground, Yashodhara • 2:00 PM").trim();
   const ln = r.lang || "Hinglish";
+  if (r.tool === "image") {
+    const s = r.style || "Realistic 3D Sports Poster";
+    const p = `High energy sports championship match day cricket poster, ${s}, ${ev}, ${a} vs ${b}, floodlit stadium, golden trophy with laurel leaves, action batsman in blue jersey, bowler in green jersey, dramatic typography 'CRICKET TOURNAMENT', 'TEAM A VS TEAM B', date, venue: ${d}, winner prize banner, hyperrealistic, 1200x800, vibrant lighting, lens flare, 4k resolution`;
+    return `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=1200&height=800&nologo=true&seed=${Math.floor(Math.random() * 100000)}`;
+  }
   if (r.tool === "news") {
-    if (ln === "English") return `MATCH REPORT: ${a} vs ${b} (${ev})\n\nExciting cricket action unfolded at ${d}. Both ${a} and ${b} delivered a thrilling contest.\n\nHighlights:\n- Match: ${a} vs ${b}\n- Event: ${ev}\n- Info: ${d}\n\nFollow Royal Cricket Bedauli for live scores!`;
+    if (ln === "English") return `MATCH REPORT: ${a} vs ${b} (${ev})\n\nExciting cricket action unfolded at ${d}. Both teams delivered a thrilling contest.\n\nHighlights:\n- Match: ${a} vs ${b}\n- Event: ${ev}\n- Info: ${d}\n\nFollow Royal Cricket Bedauli for live scores!`;
     if (ln === "Hindi") return `मैच रिपोर्ट: ${a} बनाम ${b} (${ev})\n\n${d} पर खेले गए रोमांचक मुकाबले में ${a} और ${b} ने शानदार खेल दिखाया।\n\nमुख्य बातें:\n- मुकाबला: ${a} बनाम ${b}\n- टूर्नामेंट: ${ev}\n- विवरण: ${d}\n\nलाइव स्कोर के लिए रॉयल क्रिकेट बैदौली से जुड़े रहें!`;
     return `MATCH REPORT: ${a} vs ${b} (${ev})\n\n${d} par khele gaye zabardast muqable mein ${a} aur ${b} ne kamaal ka cricket khela!\n\nHighlights:\n- Match: ${a} vs ${b}\n- Event: ${ev}\n- Info: ${d}\n\nLive score ke liye Royal Cricket Bedauli par jude rahein!`;
   }
@@ -21,9 +27,11 @@ function instant(r: Req) {
     : ln === "Hindi" ? `🎙️ मैच अनाउंसमेंट: ${d} पर स्वागत है! ${ev} में आज ${a} बनाम ${b} की महाटक्कर!`
     : `🎙️ MATCH HYPE: Swagat hai ${d} par! ${ev} mein aaj ${a} vs ${b} — taiyaar ho jaiye chauke-chhakkon ke dhamake ke liye!`;
 }
+
 export async function POST(req: Request) {
   try {
     const b = (await req.json()) as Req, key = process.env.GEMINI_API_KEY;
+    if (b.tool === "image") return NextResponse.json({ url: instant(b), mode: "ai" });
     if (key) {
       const m = process.env.GEMINI_MODEL || "gemini-2.5-flash";
       const p = `Cricket media manager for Royal Cricket Bedauli. Task:${b.tool || "news"}. Lang:${b.lang || "Hinglish"}. Event:${b.event || "Tournament"}. Match:${b.teamA || "Team A"} vs ${b.teamB || "Team B"}. Info:${b.detail || "Bedauli Ground"}. Write crisp ready-to-post cricket content.`;
