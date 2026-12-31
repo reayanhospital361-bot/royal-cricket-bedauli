@@ -152,7 +152,7 @@ c.fillStyle="#020617";
 for(let i=0;i<42;i++){const x=i*37+10;c.beginPath();c.arc(x,976+(i%3)*4,15,0,6.28);c.fill();c.fillRect(x-10,980,20,25);}
 [[390,940],[1120,905]].forEach(([x,y])=>{c.fillRect(x,y,5,95);pl([x+5,y,x+64,y+12,x+56,y+46,x+5,y+38],"#020617");});
 c.restore();}
-const S="#rcb-pm [data-pc] *{color:#102448!important;-webkit-text-fill-color:#102448!important}#rcb-pm [data-pt]{color:#14877c!important;-webkit-text-fill-color:#14877c!important}#rcb-pm [data-pd],#rcb-pm [data-pd] *{color:#fff!important;-webkit-text-fill-color:#fff!important}";
+const S="html body #rcb-pm [data-pc] *{color:#102448!important;-webkit-text-fill-color:#102448!important}html body #rcb-admin-shell #rcb-pm input,html body #rcb-pm input{background:#fff!important;background-color:#fff!important;border:1.5px solid #cbd5e1!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a!important;caret-color:#0f172a!important}html body #rcb-pm [data-pt]{color:#14877c!important;-webkit-text-fill-color:#14877c!important}html body #rcb-pm [data-pd],html body #rcb-pm [data-pd] *{color:#fff!important;-webkit-text-fill-color:#fff!important}";
 export default function AdminPosterMakerPage(){
 const[tpl,setTpl]=useState(TPLS[0]),[favs,setFavs]=useState(["royal","night","ny"]);
 const[tab,setTab]=useState<"all"|"fav">("all"),[im,setIm]=useState<Imgs>({lg:null,pL:null,pR:null});
