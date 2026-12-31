@@ -20,6 +20,7 @@ const navigation = [
   { label: "Videos", href: "/admin/videos", icon: "🎬" },
   { label: "Club Information", href: "/admin/club-info", icon: "🏏" },
   { label: "Poster Maker", href: "/admin/poster-maker", icon: "🎨" },
+  { label: "AI Tools", href: "/admin/ai-tools", icon: "🤖" },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {

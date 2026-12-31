@@ -106,6 +106,14 @@ const cards = [
     color: "from-teal-500 to-teal-800",
     light: "bg-teal-50",
   },
+  {
+    icon: "🤖",
+    title: "AI Tools",
+    detail: "Manage player profiles and information.",
+    href: "/admin/ai-tools",
+    color: "from-teal-500 to-teal-800",
+    light: "bg-teal-50",
+  },
 ];
 
 export default function AdminDashboard() {
