@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
+import type { NextConfig } from "next";
+import { withBotId } from "botid/next/config";
 
+const nextConfig: NextConfig = {
+  // aapki purani config settings yahan rahengi
+  };
+
+  export default withBotId(nextConfig);
+  
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,

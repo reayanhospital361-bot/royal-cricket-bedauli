@@ -5,6 +5,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SiteEnhancements from "./SiteEnhancements";
 import { Analytics } from "@vercel/analytics/next";
+import { BotIdClient } from "botid/client";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -107,6 +108,13 @@ export default function RootLayout({
         <SpeedInsights />
         <script dangerouslySetInnerHTML={{ __html: "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__deferredInstallPrompt=e;});" }} />
        <Analytics />
+       <BotIdClient
+         protect={[
+             { path: "/api/ai-commentary", method: "POST" },
+                 { path: "/api/push/send", method: "POST" },
+                   ]}
+                   />
+                   
        </body>
     </html>
   );
