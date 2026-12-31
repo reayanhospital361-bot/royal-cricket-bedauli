@@ -98,6 +98,14 @@ const cards = [
     color: "from-teal-500 to-teal-800",
     light: "bg-teal-50",
   },
+  {
+    icon: "🎨",
+    title: "Poster Maker",
+    detail: "Manage player profiles and information.",
+    href: "/admin/poster-maker",
+    color: "from-teal-500 to-teal-800",
+    light: "bg-teal-50",
+  },
 ];
 
 export default function AdminDashboard() {
