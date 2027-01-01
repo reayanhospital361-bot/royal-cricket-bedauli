@@ -31,14 +31,14 @@ export function PublicNav() {
       <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3 px-3 py-3 sm:px-5">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <img
-            src="/logo.png?v=3"
+            src="/logo-sm.webp?v=5"
             alt="Royal Cricket Bedauli"
             width={256}
             height={171}
             fetchPriority="high"
             decoding="async"
             className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"
-          />
+           />
           <span className="min-w-0">
             <span className="block truncate text-base font-black leading-tight tracking-tight text-[#073b4c] sm:text-xl">
               ROYAL CRICKET

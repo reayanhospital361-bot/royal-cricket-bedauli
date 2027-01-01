@@ -6,7 +6,7 @@ import ClubInfoSection from "@/components/ClubInfoSection";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where , limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { PublicNav } from "@/components/PublicShell";
 
@@ -131,7 +131,7 @@ export default function Home() {
     );
 
     const stopNews = onSnapshot(
-      query(collection(db, "news"), where("published", "==", true)),
+      query(collection(db, "news"), where("published", "==", true), limit(4)),
       (snapshot) => {
         const toMs = (v: unknown) => {
           if (typeof v === "number") return v;
@@ -160,7 +160,7 @@ export default function Home() {
     );
 
     const stopVideos = onSnapshot(
-      query(collection(db, "videos"), where("published", "==", true)),
+      query(collection(db, "videos"), where("published", "==", true), limit(4)),
       (snapshot) => {
         setVideos(
           snapshot.docs.map((item) => ({
@@ -269,7 +269,7 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+            <div className="flex min-h-[260px] items-center justify-center rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
               Loading matches...
             </div>
           ) : matches.length === 0 ? (
@@ -379,14 +379,14 @@ export default function Home() {
         {/* Three column layout - continuation in Part 2B */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
           <aside className="space-y-4">
-            <section className="overflow-hidden rounded-lg border bg-white shadow-sm">
+            <section className="overflow-hidden rounded-lg border bg-white shadow-sm min-h-[360px]">
               <SectionTitle title="LATEST NEWS" href="/news" />
               {latestNews.length === 0 ? (
                 <p className="p-4 text-xs text-gray-500">No latest news published yet.</p>
-              ) : latestNews.map((item) => (
+              ) : latestNews.map((item, idx) => (
                 <div key={item.id} className="border-b p-3 hover:bg-gray-50">
   <Link href="/news" className="block">
-                  {((item as any).imageUrl || (item as any).image) && <img src={(item as any).imageUrl || (item as any).image} alt={item.title || "Cricket news"} width={640} height={360} loading="eager" fetchPriority="high" decoding="async" className="mb-2 h-28 w-full rounded object-cover" />}
+                  {((item as any).imageUrl || (item as any).image) && <img src={(item as any).imageUrl || (item as any).image} alt={item.title || "Cricket news"} width={640} height={360} loading={idx === 0 ? "eager" : "lazy"} fetchPriority={idx === 0 ? "high" : "auto"} decoding="async" className="mb-2 h-28 w-full rounded object-cover" />}
                   <h3 className="text-xs font-bold">{item.title || "Royal Cricket News"}</h3>
                   <p className="mt-1 text-[10px] text-gray-500">{String((item as any).description || (item as any).summary || (item as any).content || "").slice(0, 120) || "Latest cricket updates."}</p>
                 </Link>
