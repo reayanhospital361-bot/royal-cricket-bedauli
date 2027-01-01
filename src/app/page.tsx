@@ -386,7 +386,7 @@ export default function Home() {
               ) : latestNews.map((item) => (
                 <div key={item.id} className="border-b p-3 hover:bg-gray-50">
   <Link href="/news" className="block">
-                  {((item as any).imageUrl || (item as any).image) && <img src={(item as any).imageUrl || (item as any).image} alt={item.title || "Cricket news"} width={640} height={360} loading="lazy" decoding="async" className="mb-2 h-28 w-full rounded object-cover" />}
+                  {((item as any).imageUrl || (item as any).image) && <img src={(item as any).imageUrl || (item as any).image} alt={item.title || "Cricket news"} width={640} height={360} loading="eager" fetchPriority="high" decoding="async" className="mb-2 h-28 w-full rounded object-cover" />}
                   <h3 className="text-xs font-bold">{item.title || "Royal Cricket News"}</h3>
                   <p className="mt-1 text-[10px] text-gray-500">{String((item as any).description || (item as any).summary || (item as any).content || "").slice(0, 120) || "Latest cricket updates."}</p>
                 </Link>
@@ -448,7 +448,7 @@ export default function Home() {
                     return (
                       <div key={video.id} className="min-w-0">
 {embed ? (
-                          <iframe width="640" height="360" loading="lazy" src={embed} title={video.title || "Cricket video"} className="aspect-video w-full rounded bg-gray-100" allowFullScreen />
+                          <LiteYT embed={embed} title={video.title || "Cricket video"} thumb={video.imageUrl} />
                         ) : video.imageUrl ? (
                           <img src={video.imageUrl} alt={video.title || "Cricket video"} width={640} height={360} loading="lazy" decoding="async" className="aspect-video w-full rounded object-cover" />
                         ) : (
@@ -549,5 +549,18 @@ export default function Home() {
         </div>
       </nav>
     </div>
+  );
+}
+
+function LiteYT({ embed, title, thumb }: { embed: string; title: string; thumb?: string }) {
+  const [play, setPlay] = useState(false);
+  const id = embed.split("/embed/")[1]?.split("?")[0] || "";
+  const img = thumb || (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "");
+  if (play) return <iframe width="640" height="360" src={`${embed}${embed.includes("?") ? "&" : "?"}autoplay=1`} title={title} className="aspect-video w-full rounded bg-black" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />;
+  return (
+    <button type="button" onClick={() => setPlay(true)} aria-label={`Play ${title}`} className="group relative block aspect-video w-full overflow-hidden rounded bg-slate-900">
+      {img && <img src={img} alt={title} width="640" height="360" loading="lazy" decoding="async" className="h-full w-full object-cover transition group-hover:scale-105" />}
+      <span className="absolute inset-0 flex items-center justify-center bg-black/25"><span className="flex h-12 w-16 items-center justify-center rounded-2xl bg-red-600 text-lg text-white shadow-lg">▶</span></span>
+    </button>
   );
 }
